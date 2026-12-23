@@ -1018,8 +1018,8 @@ else
         }
 
         var span = TimeSpan.FromSeconds(seconds.Value);
-        return span.Hours > 0
-            ? $"{span.Hours}h {span.Minutes}m"
+        return span.TotalHours >= 1
+            ? $"{(int)span.TotalHours}h {span.Minutes}m"
             : $"{span.Minutes}m {span.Seconds}s";
     }
 
