@@ -1,5 +1,21 @@
 # BookTrak — Requirements & Build Plan
 
+> **Frozen design record.** This is the plan BookTrak was built from, kept for its reasoning. It is no longer updated: the code is the source of truth, and [CLAUDE.md](CLAUDE.md) holds the current rules. The shipped app differs from it in these ways:
+>
+> | Topic | This plan says | The app does |
+> |---|---|---|
+> | Runtime (§1, §11, §12) | .NET 10 | .NET 11 |
+> | Publish settings (§12) | `RuntimeIdentifier`, `SelfContained` and `PublishSingleFile` in the csproj | Passed on the publish command line. The csproj also has a workaround that makes Blazor's scripts load under `WinExe`. |
+> | Backups (§7, §10, §11) | Suffixed to the second, `yyyyMMddTHHmmss` | At most one a day, `yyyyMMdd` suffix |
+> | Sync timestamps (§7) | In `config.json` | `LastSyncedUtc` on `Author` and `Book` |
+> | Ignored editions (§5, §6, §11) | Ignore/un-ignore in the UI, one toggle for both levels | Editions are deleted instead. The toggle covers books only. `Edition.IsIgnored` remains for older data. |
+> | Genres (§4, §6) | Curated by the user | Tables, filter and stats exist, but there is no way to assign a genre yet |
+> | Library facets (§6, Phase 9) | Include owned/ignored | Status, format, genre, series and rating. Ignored is a checkbox, and "owned" doesn't exist. |
+> | Refresh (§6, Phase 6) | Open Library and audnexus | Open Library only |
+> | Title → ASIN search (§11, §14) | Deferred | Shipped, as §9.2 describes |
+> | CSV import (§6, Phase 12) | Skips books already in the library | Fills in their missing reading details, never replacing what's recorded |
+> | Exit (§8) | Quit from the tray, then wait for zero activity | Also exits 5 seconds after the last tab closes. The wait is capped at 60 seconds. |
+
 > A portable, single-folder, bi-directional front-end client to manage books and audiobooks on Windows x64.
 > Browser UI served by a local **.NET 10 Blazor Server** backend, launched by double-clicking one `.exe`.
 > Works mostly offline; enriches data from the **Open Library API**.
