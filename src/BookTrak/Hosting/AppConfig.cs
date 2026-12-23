@@ -4,8 +4,16 @@ using BookTrak.Services;
 
 namespace BookTrak.Hosting;
 
+internal enum AppTheme
+{
+    Light,
+    Dark,
+}
+
 internal sealed class AppConfig
 {
+    private static readonly Lock UpdateLock = new();
+
     public int Port { get; set; } = 6123;
 
     public int SchemaVersion { get; set; } = 0;
@@ -22,6 +30,24 @@ internal sealed class AppConfig
     /// <summary>Remembered sort order for the Authors page.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<AuthorSortOrder>))]
     public AuthorSortOrder AuthorSort { get; set; } = AuthorSortOrder.FirstNameAsc;
+
+    [JsonConverter(typeof(JsonStringEnumConverter<AppTheme>))]
+    public AppTheme Theme { get; set; } = AppTheme.Light;
+
+    /// <summary>Whether the navigation menu is shrunk to its icon strip.</summary>
+    public bool MenuCollapsed { get; set; }
+
+    /// <summary>Changes a preference on a freshly loaded config. The menu and each page hold their
+    /// own copy, so saving one of those would undo whatever another had saved since.</summary>
+    public static void Update(Action<AppConfig> change)
+    {
+        lock (UpdateLock)
+        {
+            var config = LoadOrCreate();
+            change(config);
+            config.Save();
+        }
+    }
 
     public static AppConfig LoadOrCreate()
     {

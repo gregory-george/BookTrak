@@ -41,7 +41,7 @@
                 <tr>
                     <td>@item.Kind</td>
                     <td>@item.Name</td>
-                    <td>@(item.Success ? "✅ Updated" : $"⚠️ {item.Error}")</td>
+                    <td><span class="result"><SvgIcon Path="@(item.Success ? Icons.Check : Icons.Warning)" Size="18" /> @(item.Success ? "Updated" : item.Error)</span></td>
                 </tr>
             }
         </tbody>

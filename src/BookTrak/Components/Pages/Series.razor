@@ -52,20 +52,11 @@ else
             {
                 <a class="book-card" href="@($"books/{volume.BookId}")">
                     <div class="book-card-cover">
-                        @if (volume.CoverWebPath is not null)
-                        {
-                            <img src="@volume.CoverWebPath" alt="@volume.Title cover" loading="lazy" />
-                        }
-                        else
-                        {
-                            <span class="cover-placeholder">📕</span>
-                        }
+                        <BookCover Title="@volume.Title" WebPath="@volume.CoverWebPath" />
+                        <StatusBadge Status="volume.Status" />
                     </div>
                     <div class="book-card-body">
                         <div class="book-card-title">@(volume.SeriesPosition is not null ? $"#{volume.SeriesPosition} — " : "")@volume.Title</div>
-                        <div class="book-card-footer">
-                            <StatusBadge Status="volume.Status" />
-                        </div>
                     </div>
                 </a>
             }

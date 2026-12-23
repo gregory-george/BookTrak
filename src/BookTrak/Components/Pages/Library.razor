@@ -3,6 +3,7 @@
 @using BookTrak.Hosting
 @using BookTrak.Services
 @inject ILibraryQueryService LibraryQueryService
+@inject ILibraryWriteService LibraryWriteService
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
@@ -23,12 +24,9 @@
             <option value="@LibrarySortOrder.PublishDateDesc">Publish date</option>
             <option value="@LibrarySortOrder.RatingDesc">My rating</option>
         </select>
-        <label class="muted">
-            <input type="checkbox" checked="@_includeIgnored" @onchange="OnIncludeIgnoredChanged" />
-            Show ignored
-        </label>
-        <button class="btn-primary" @onclick="() => _showFilters = !_showFilters">
-            @(_showFilters ? "Hide filters" : "Filters") @(ActiveFacetCount > 0 ? $"({ActiveFacetCount})" : "")
+        <button class="btn-secondary" aria-expanded="@(_showFilters ? "true" : "false")" @onclick="() => _showFilters = !_showFilters">
+            <SvgIcon Path="@Icons.Filter" Size="18" />
+            Filters @(ActiveFacetCount > 0 ? $"({ActiveFacetCount})" : "")
         </button>
     </div>
 </div>
@@ -36,20 +34,6 @@
 @if (_showFilters && _facets is not null)
 {
     <div class="facet-panel">
-        @if (_facets.Statuses.Count > 0)
-        {
-            <div class="facet-group">
-                <h3>Status</h3>
-                @foreach (var option in _facets.Statuses)
-                {
-                    <label class="facet-option">
-                        <input type="checkbox" checked="@_selectedStatuses.Contains(option.Status)" @onchange="@(e => ToggleStatusAsync(option.Status, e.Value is true))" />
-                        @StatusLabel(option.Status) <span class="muted">(@option.Count)</span>
-                    </label>
-                }
-            </div>
-        }
-
         @if (_facets.Formats.Count > 0)
         {
             <div class="facet-group">
@@ -106,9 +90,74 @@
             </div>
         }
 
+        <div class="facet-group">
+            <h3>Hidden books</h3>
+            <label class="facet-option">
+                <input type="checkbox" checked="@_includeIgnored" @onchange="OnIncludeIgnoredChanged" />
+                Show ignored
+            </label>
+        </div>
+
         @if (ActiveFacetCount > 0)
         {
-            <button class="btn-primary" @onclick="ClearFacetsAsync">Clear filters</button>
+            <button class="btn-secondary" @onclick="ClearFacetsAsync">Clear filters</button>
+        }
+    </div>
+}
+
+@if (_readingNow.Count > 0 && !IsNarrowed)
+{
+    <section class="reading-now" aria-labelledby="reading-now-heading">
+        <div class="section-header">
+            <h2 id="reading-now-heading">Reading now</h2>
+            @if (_readingNow.Count > ReadingNowLimit)
+            {
+                <button class="btn-secondary" @onclick="() => PickStatusAsync(BookStatus.Reading)">See all @_readingNow.Count</button>
+            }
+        </div>
+        <div class="reading-now-panels">
+            @foreach (var book in _readingNow.Take(ReadingNowLimit))
+            {
+                <div class="tinted reading-panel" @key="book.Id">
+                    <div class="reading-panel-cover">
+                        <BookCover Title="@book.Title" WebPath="@book.CoverWebPath" Tint="true" />
+                    </div>
+                    <div class="reading-panel-info">
+                        @if (book.DateStarted is { } started)
+                        {
+                            <span>Since @started.ToString(started.Year == DateTime.Today.Year ? "d MMMM" : "d MMMM yyyy")</span>
+                        }
+                        <span class="reading-panel-title">@book.Title</span>
+                        <span>@book.AuthorNames</span>
+                        <div class="reading-panel-actions">
+                            <button class="btn-on-tint btn-on-tint-solid" disabled="@(_markingReadId == book.Id)" @onclick="() => MarkReadAsync(book)">Mark as read</button>
+                            <a class="btn-on-tint" href="@($"books/{book.Id}")">Open</a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@if (_facets is not null && (StatusTotal > 0 || IsNarrowed))
+{
+    <div class="status-tabs" role="group" aria-label="Filter by status">
+        <button class="status-tab" aria-pressed="@(_selectedStatuses.Count == 0 ? "true" : "false")" @onclick="() => PickStatusAsync(null)">
+            All <span>@StatusTotal</span>
+        </button>
+        @foreach (var status in StatusTabs)
+        {
+            var count = StatusCount(status);
+            var selected = _selectedStatuses.Contains(status);
+            @* Most libraries have no books without a status, so that tab only shows when it's useful. *@
+            if (status != BookStatus.None || count > 0 || selected)
+            {
+                <button class="status-tab" title="Ctrl-click to combine" aria-pressed="@(selected ? "true" : "false")"
+                        @onclick="e => PickStatusAsync(status, e.CtrlKey || e.MetaKey)">
+                    @status.Label() <span>@count</span>
+                </button>
+            }
         }
     </div>
 }
@@ -120,21 +169,20 @@
 else if (_rows.Count == 0)
 {
     <div class="empty-state">
-        @if (!string.IsNullOrWhiteSpace(_searchText) || ActiveFacetCount > 0)
+        @if (IsNarrowed)
         {
             <p>No books match the current search/filters.</p>
         }
         else
         {
             <p>Your library is empty. Add a book to get started.</p>
+            <a class="btn-primary" href="add/book">Add a book</a>
         }
     </div>
 }
 else
 {
-    <p class="muted">@_totalBooks book@(_totalBooks == 1 ? "" : "s")</p>
-
-    <div class="library-scroll" @ref="_scrollEl">
+    <div @ref="_gridEl">
         <Virtualize @ref="_virtualizeRef" Context="row" ItemsProvider="LoadRowsAsync" ItemComparer="RowComparer">
             <div class="book-grid book-row" style="grid-template-columns: repeat(@_columns, @(CardWidthPx)px);">
                 @foreach (var book in row)
@@ -150,8 +198,12 @@ else
     // Fixed card width (px) and grid gap (px) — must stay in sync with .book-grid in booktrak.css.
     // The column count is measured from the live container width on the client, so cards keep a
     // constant size and the number per row follows the window instead of stretching.
-    private const int CardWidthPx = 150;
-    private const int GapPx = 18; // 1.1rem ≈ 17.6px
+    private const int CardWidthPx = 168;
+    private const int GapPx = 20;
+
+    private const int ReadingNowLimit = 3;
+
+    private static readonly BookStatus[] StatusTabs = [BookStatus.Reading, BookStatus.WantToRead, BookStatus.Read, BookStatus.None];
 
     // Rows are rebuilt on every load, so identify one by its first book, not by array reference.
     private static readonly IEqualityComparer<LibraryBookSummary[]> RowComparer =
@@ -160,17 +212,17 @@ else
     private int _columns = 6;
     private IReadOnlyList<LibraryBookSummary> _allBooks = [];
     private List<LibraryBookSummary[]> _rows = [];
-    private ElementReference _scrollEl;
-    private string? _observedScrollElId;
+    private IReadOnlyList<ReadingNowBook> _readingNow = [];
+    private int? _markingReadId;
+    private ElementReference _gridEl;
+    private string? _observedGridElId;
     private DotNetObjectReference<Library>? _dotNetRef;
     private Virtualize<LibraryBookSummary[]>? _virtualizeRef;
     private string? _searchText;
-    private readonly AppConfig _config = AppConfig.LoadOrCreate();
     private LibrarySortOrder _sort = LibrarySortOrder.DateAddedDesc;
     private bool _includeIgnored;
     private bool _loading = true;
     private bool _showFilters;
-    private int _totalBooks;
     private CancellationTokenSource? _debounceCts;
 
     private readonly HashSet<BookStatus> _selectedStatuses = [];
@@ -180,11 +232,18 @@ else
     private readonly HashSet<RatingBucket> _selectedRatingBuckets = [];
     private LibraryFacets? _facets;
 
-    private int ActiveFacetCount => _selectedStatuses.Count + _selectedFormats.Count + _selectedGenreIds.Count + _selectedSeriesIds.Count + _selectedRatingBuckets.Count;
+    // Status has its own tabs, so it isn't counted on the Filters button.
+    private int ActiveFacetCount => _selectedFormats.Count + _selectedGenreIds.Count + _selectedSeriesIds.Count + _selectedRatingBuckets.Count + (_includeIgnored ? 1 : 0);
+
+    private bool IsNarrowed => !string.IsNullOrWhiteSpace(_searchText) || _selectedStatuses.Count > 0 || ActiveFacetCount > 0;
+
+    private int StatusTotal => _facets?.Statuses.Sum(s => s.Count) ?? 0;
+
+    private int StatusCount(BookStatus status) => _facets?.Statuses.FirstOrDefault(s => s.Status == status)?.Count ?? 0;
 
     protected override async Task OnInitializedAsync()
     {
-        _sort = _config.LibrarySort;
+        _sort = AppConfig.LoadOrCreate().LibrarySort;
         await LoadAsync();
     }
 
@@ -202,18 +261,18 @@ else
     {
         // The grid only exists while there are books to show, and gets a new element (and Id) each
         // time it comes back, e.g. after a search with no matches — so observe per element, not once.
-        if (_scrollEl.Id is null || _scrollEl.Id == _observedScrollElId)
+        if (_gridEl.Id is null || _gridEl.Id == _observedGridElId)
         {
             return;
         }
 
-        _observedScrollElId = _scrollEl.Id;
+        _observedGridElId = _gridEl.Id;
         _dotNetRef ??= DotNetObjectReference.Create(this);
 
         int columns;
         try
         {
-            columns = await JS.InvokeAsync<int>("bookTrakLibraryGrid.observe", _scrollEl, _dotNetRef, CardWidthPx, GapPx);
+            columns = await JS.InvokeAsync<int>("bookTrakLibraryGrid.observe", _gridEl, _dotNetRef, CardWidthPx, GapPx);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or OperationCanceledException)
         {
@@ -250,7 +309,7 @@ else
         var query = BuildQuery();
         var books = await LibraryQueryService.GetLibraryAsync(query);
         _facets = await LibraryQueryService.GetLibraryFacetsAsync(query);
-        _totalBooks = books.Count;
+        _readingNow = await LibraryQueryService.GetReadingNowAsync();
         _allBooks = books;
         RebuildRows();
         _loading = false;
@@ -294,8 +353,7 @@ else
         if (Enum.TryParse<LibrarySortOrder>(e.Value?.ToString(), out var sort))
         {
             _sort = sort;
-            _config.LibrarySort = sort;
-            _config.Save();
+            AppConfig.Update(c => c.LibrarySort = sort);
             await LoadAsync();
         }
     }
@@ -306,10 +364,30 @@ else
         await LoadAsync();
     }
 
-    private async Task ToggleStatusAsync(BookStatus status, bool selected)
+    /// <summary>Shows one status, or all of them for null. Combining adds or removes the status
+    /// instead of replacing the current choice.</summary>
+    private async Task PickStatusAsync(BookStatus? status, bool combine = false)
     {
-        if (selected) _selectedStatuses.Add(status); else _selectedStatuses.Remove(status);
+        if (!combine)
+        {
+            _selectedStatuses.Clear();
+        }
+
+        if (status is { } picked && !_selectedStatuses.Add(picked))
+        {
+            _selectedStatuses.Remove(picked);
+        }
+
         await LoadAsync();
+    }
+
+    private async Task MarkReadAsync(ReadingNowBook book)
+    {
+        _markingReadId = book.Id;
+        await LibraryWriteService.UpdateStatusAsync(
+            book.Id, BookStatus.Read, book.DateStarted, book.DateRead ?? DateTime.Today, book.MyRating, book.ReadEditionId);
+        await LoadAsync();
+        _markingReadId = null;
     }
 
     private async Task ToggleFormatAsync(EditionFormat format, bool selected)
@@ -338,21 +416,13 @@ else
 
     private async Task ClearFacetsAsync()
     {
-        _selectedStatuses.Clear();
+        _includeIgnored = false;
         _selectedFormats.Clear();
         _selectedGenreIds.Clear();
         _selectedSeriesIds.Clear();
         _selectedRatingBuckets.Clear();
         await LoadAsync();
     }
-
-    private static string StatusLabel(BookStatus status) => status switch
-    {
-        BookStatus.WantToRead => "Want to read",
-        BookStatus.Reading => "Reading",
-        BookStatus.Read => "Read",
-        _ => "None",
-    };
 
     private static string RatingBucketLabel(RatingBucket bucket) => bucket switch
     {

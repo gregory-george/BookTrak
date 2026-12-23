@@ -52,7 +52,7 @@ else
                 }
                 else
                 {
-                    <div class="author-photo-placeholder">✍️</div>
+                    <div class="author-photo-placeholder"><SvgIcon Path="@Icons.Person" Size="36" /></div>
                 }
                 <span class="author-name">@author.Name</span>
                 <span class="muted">@author.BookCount book@(author.BookCount == 1 ? "" : "s")</span>
@@ -64,13 +64,12 @@ else
 @code {
     private IReadOnlyList<AuthorSummary>? _authors;
     private string? _searchText;
-    private readonly AppConfig _config = AppConfig.LoadOrCreate();
     private AuthorSortOrder _sort = AuthorSortOrder.FirstNameAsc;
     private CancellationTokenSource? _debounceCts;
 
     protected override async Task OnInitializedAsync()
     {
-        _sort = _config.AuthorSort;
+        _sort = AppConfig.LoadOrCreate().AuthorSort;
         await LoadAsync();
     }
 
@@ -112,8 +111,7 @@ else
         if (Enum.TryParse<AuthorSortOrder>(e.Value?.ToString(), out var sort))
         {
             _sort = sort;
-            _config.AuthorSort = sort;
-            _config.Save();
+            AppConfig.Update(c => c.AuthorSort = sort);
             await LoadAsync();
         }
     }

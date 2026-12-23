@@ -72,6 +72,18 @@ public sealed record LibraryBookSummary(
     string? SeriesName = null,
     string? SeriesPosition = null);
 
+/// <summary>A book being read now. Carries every reading field so that marking it read can pass
+/// the existing values back to UpdateStatusAsync, which overwrites them all.</summary>
+public sealed record ReadingNowBook(
+    int Id,
+    string Title,
+    string AuthorNames,
+    string? CoverWebPath,
+    DateTime? DateStarted,
+    DateTime? DateRead,
+    double? MyRating,
+    int? ReadEditionId);
+
 public sealed record AuthorQuery(string? SearchText = null, AuthorSortOrder Sort = AuthorSortOrder.FirstNameAsc);
 
 public sealed record AuthorSummary(int Id, string Name, string? PhotoWebPath, int BookCount);
@@ -144,6 +156,9 @@ public interface ILibraryQueryService
     /// computed with every OTHER active facet (and the search text / ignored toggle) applied, so
     /// picking an option never makes its own facet list "disappear."</summary>
     Task<LibraryFacets> GetLibraryFacetsAsync(LibraryQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>Non-ignored books with status Reading, most recently started first.</summary>
+    Task<IReadOnlyList<ReadingNowBook>> GetReadingNowAsync(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<AuthorSummary>> GetAuthorsAsync(AuthorQuery query, CancellationToken cancellationToken = default);
 
@@ -268,6 +283,30 @@ internal sealed class LibraryQueryService(IDbContextFactory<BookTrakContext> con
         }.Where(o => o.Count > 0).ToList();
 
         return new LibraryFacets(statuses, formats, genres, series, ratingBuckets);
+    }
+
+    public async Task<IReadOnlyList<ReadingNowBook>> GetReadingNowAsync(CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+
+        var books = await context.Books
+            .Where(b => !b.IsIgnored && b.Status == BookStatus.Reading)
+            .Include(b => b.PreferredEdition)
+            .Include(b => b.BookAuthors).ThenInclude(ba => ba.Author)
+            .OrderByDescending(b => b.DateStarted)
+            .ThenByDescending(b => b.DateAdded)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return books.Select(b => new ReadingNowBook(
+            b.Id,
+            b.Title,
+            string.Join(", ", b.BookAuthors.Select(ba => ba.Author.Name)),
+            ToWebPath(b.PreferredEdition?.CoverPath),
+            b.DateStarted,
+            b.DateRead,
+            b.MyRating,
+            b.ReadEditionId)).ToList();
     }
 
     public async Task<IReadOnlyList<AuthorSummary>> GetAuthorsAsync(AuthorQuery query, CancellationToken cancellationToken = default)

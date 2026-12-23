@@ -1,37 +1,103 @@
-<div class="nav-brand">
-    <span class="nav-brand-mark">📚</span>
-    <span class="nav-brand-text">BookTrak</span>
-</div>
+@using BookTrak.Hosting
+@inject IJSRuntime JS
 
-<nav class="nav-links">
-    <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-        <span class="nav-icon">🏠</span> Library
-    </NavLink>
-    <NavLink class="nav-link" href="reading-log">
-        <span class="nav-icon">📖</span> Reading Log
-    </NavLink>
-    <NavLink class="nav-link" href="authors">
-        <span class="nav-icon">✍️</span> Authors
-    </NavLink>
-    <NavLink class="nav-link" href="add/book">
-        <span class="nav-icon">➕</span> Add Book
-    </NavLink>
-    <NavLink class="nav-link" href="add/author">
-        <span class="nav-icon">👤</span> Add Author
-    </NavLink>
-    <NavLink class="nav-link" href="add/isbn">
-        <span class="nav-icon">🔖</span> Add by ISBN
-    </NavLink>
-    <NavLink class="nav-link" href="refresh-all">
-        <span class="nav-icon">🔄</span> Refresh All
-    </NavLink>
-    <NavLink class="nav-link" href="import">
-        <span class="nav-icon">📥</span> Import
-    </NavLink>
-    <NavLink class="nav-link" href="stats">
-        <span class="nav-icon">📊</span> Stats
-    </NavLink>
-    <NavLink class="nav-link" href="settings">
-        <span class="nav-icon">⚙️</span> Settings
-    </NavLink>
-</nav>
+<aside class="app-sidebar @(_collapsed ? "collapsed" : null)">
+    <div class="nav-brand">
+        <span class="nav-text">BookTrak</span>
+        <button type="button" class="nav-link nav-toggle" title="@ToggleLabel" aria-label="@ToggleLabel"
+                aria-expanded="@(_collapsed ? "false" : "true")" @onclick="ToggleCollapsed">
+            <SvgIcon Path="@(_collapsed ? Icons.MenuExpand : Icons.MenuCollapse)" Size="22" />
+        </button>
+    </div>
+
+    <DropdownMenu ButtonClass="nav-add" Title="Add to library">
+        <Button>
+            <SvgIcon Path="@Icons.Plus" />
+            <span class="nav-text">Add</span>
+        </Button>
+        <ChildContent>
+            <a href="add/book"><SvgIcon Path="@Icons.Book" />Add a book</a>
+            <a href="add/author"><SvgIcon Path="@Icons.Person" />Add an author</a>
+            <a href="add/isbn"><SvgIcon Path="@Icons.Barcode" />Add by ISBN</a>
+        </ChildContent>
+    </DropdownMenu>
+
+    <nav class="nav-links" aria-label="Main">
+        @foreach (var link in MainLinks)
+        {
+            @NavItem(link)
+        }
+    </nav>
+
+    <nav class="nav-links nav-tools" aria-label="Tools">
+        @foreach (var link in ToolLinks)
+        {
+            @NavItem(link)
+        }
+        <button type="button" class="nav-link" title="@TooltipFor(ThemeLabel)" @onclick="ToggleThemeAsync">
+            <SvgIcon Path="@(_theme == AppTheme.Dark ? Icons.Sun : Icons.Moon)" />
+            <span class="nav-text">@ThemeLabel</span>
+        </button>
+    </nav>
+</aside>
+
+@code {
+    private sealed record Link(string Href, string Label, string Icon, NavLinkMatch Match = NavLinkMatch.Prefix);
+
+    private static readonly Link[] MainLinks =
+    [
+        new("", "Library", Icons.Library, NavLinkMatch.All),
+        new("reading-log", "Reading Log", Icons.Book),
+        new("authors", "Authors", Icons.People),
+        new("stats", "Stats", Icons.Stats),
+    ];
+
+    private static readonly Link[] ToolLinks =
+    [
+        new("import", "Import", Icons.Import),
+        new("refresh-all", "Refresh All", Icons.Refresh),
+        new("settings", "Settings", Icons.Settings),
+    ];
+
+    private bool _collapsed;
+    private AppTheme _theme;
+
+    private string ToggleLabel => _collapsed ? "Expand menu" : "Collapse menu";
+
+    private string ThemeLabel => _theme == AppTheme.Dark ? "Light theme" : "Dark theme";
+
+    protected override void OnInitialized()
+    {
+        var config = AppConfig.LoadOrCreate();
+        _collapsed = config.MenuCollapsed;
+        _theme = config.Theme;
+    }
+
+    // Collapsed, the labels are hidden from view, so show them on hover instead.
+    private string? TooltipFor(string label) => _collapsed ? label : null;
+
+    private RenderFragment NavItem(Link link) => @<NavLink class="nav-link" href="@link.Href" Match="@link.Match" title="@TooltipFor(link.Label)">
+        <SvgIcon Path="@link.Icon" />
+        <span class="nav-text">@link.Label</span>
+    </NavLink>;
+
+    private void ToggleCollapsed()
+    {
+        _collapsed = !_collapsed;
+        AppConfig.Update(c => c.MenuCollapsed = _collapsed);
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        _theme = _theme == AppTheme.Dark ? AppTheme.Light : AppTheme.Dark;
+        AppConfig.Update(c => c.Theme = _theme);
+        try
+        {
+            await JS.InvokeVoidAsync("bookTrakAppearance.setTheme", _theme == AppTheme.Dark ? "dark" : "light");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or OperationCanceledException)
+        {
+            // The choice is saved, so the next page load shows it.
+        }
+    }
+}

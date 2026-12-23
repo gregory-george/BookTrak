@@ -2,20 +2,12 @@
 
 @if (Status != BookStatus.None)
 {
-    <span class="status-badge @CssClass">@Label</span>
+    <span class="status-badge @CssClass">@Status.Label()</span>
 }
 
 @code {
     [Parameter, EditorRequired]
     public BookStatus Status { get; set; }
-
-    private string Label => Status switch
-    {
-        BookStatus.WantToRead => "Want to Read",
-        BookStatus.Reading => "Reading",
-        BookStatus.Read => "Read",
-        _ => "",
-    };
 
     private string CssClass => Status switch
     {

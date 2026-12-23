@@ -20,25 +20,61 @@ else
 {
     var stats = _stats;
 
+    <div class="stat-tiles">
+        <div class="stat-tile stat-tile-year"><span class="stat-tile-number">@stats.BooksReadThisYear.ToString("N0")</span>books read this year</div>
+        <div class="stat-tile stat-tile-total"><span class="stat-tile-number">@stats.TotalBooksRead.ToString("N0")</span>books read in total</div>
+        <div class="stat-tile stat-tile-pages"><span class="stat-tile-number">@stats.TotalPagesRead.ToString("N0")</span>pages read</div>
+        <div class="stat-tile stat-tile-hours"><span class="stat-tile-number">@stats.TotalHoursListened.ToString("N0")</span>hours listened</div>
+    </div>
+
     <div class="stats-grid">
-        <div class="stat-card">
-            <h2>Books read this year</h2>
-            <div class="stat-number">@stats.BooksReadThisYear</div>
-            <div class="stat-number-sub">@stats.TotalBooksRead total read</div>
+        <div class="stat-card stat-card-wide">
+            <div class="trend-header">
+                <h2>Added and read, last 12 months</h2>
+                <div class="trend-legend"><span class="trend-legend-added">Added</span><span>Read</span></div>
+            </div>
+            @{ var maxMonthCount = Math.Max(1, stats.MonthlyTrend.Max(m => Math.Max(m.AddedCount, m.ReadCount))); }
+            <div class="trend-chart">
+                @foreach (var month in stats.MonthlyTrend)
+                {
+                    var date = new DateTime(month.Year, month.Month, 1);
+                    <div class="trend-month" tabindex="0" role="img" aria-label="@($"{date:MMMM yyyy}: {month.AddedCount} added, {month.ReadCount} read")">
+                        <div class="trend-tooltip">
+                            @date.ToString("MMMM yyyy")<br /><strong>@month.AddedCount</strong> added<br /><strong>@month.ReadCount</strong> read
+                        </div>
+                        <div class="trend-bars">
+                            <div class="trend-bar trend-bar-added" style="height:@(month.AddedCount * 100 / maxMonthCount)%"></div>
+                            <div class="trend-bar" style="height:@(month.ReadCount * 100 / maxMonthCount)%"></div>
+                        </div>
+                        @date.ToString("MMM")
+                    </div>
+                }
+            </div>
+            <details class="trend-table">
+                <summary>Show as a table</summary>
+                <table class="editions-table">
+                    <thead>
+                        <tr><th>Month</th><th>Added</th><th>Read</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var month in stats.MonthlyTrend)
+                        {
+                            <tr>
+                                <td>@(new DateTime(month.Year, month.Month, 1).ToString("MMM yyyy"))</td>
+                                <td>@month.AddedCount</td>
+                                <td>@month.ReadCount</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </details>
         </div>
-        <div class="stat-card">
-            <h2>Pages read</h2>
-            <div class="stat-number">@stats.TotalPagesRead.ToString("N0")</div>
-        </div>
-        <div class="stat-card">
-            <h2>Hours listened</h2>
-            <div class="stat-number">@stats.TotalHoursListened.ToString("N0")</div>
-        </div>
+
         <div class="stat-card">
             <h2>Most-read author</h2>
             @if (stats.MostReadAuthor is { } author)
             {
-                <div class="stat-number" style="font-size:1.3rem;"><a href="@($"authors/{author.AuthorId}")">@author.Name</a></div>
+                <div class="stat-highlight"><a href="@($"authors/{author.AuthorId}")">@author.Name</a></div>
                 <div class="stat-number-sub">@author.ReadCount book@(author.ReadCount == 1 ? "" : "s") read</div>
             }
             else
@@ -50,7 +86,7 @@ else
             <h2>Most-read narrator</h2>
             @if (stats.MostReadNarrator is { } narrator)
             {
-                <div class="stat-number" style="font-size:1.3rem;">@narrator.Name</div>
+                <div class="stat-highlight">@narrator.Name</div>
                 <div class="stat-number-sub">@narrator.ReadCount audiobook@(narrator.ReadCount == 1 ? "" : "s") read</div>
             }
             else
@@ -62,7 +98,7 @@ else
             <h2>Longest read</h2>
             @if (stats.LongestByPages is { } longest)
             {
-                <div class="stat-number" style="font-size:1.3rem;"><a href="@($"books/{longest.BookId}")">@longest.Title</a></div>
+                <div class="stat-highlight"><a href="@($"books/{longest.BookId}")">@longest.Title</a></div>
                 <div class="stat-number-sub">@longest.Value.ToString("N0") pages</div>
             }
             else
@@ -74,7 +110,7 @@ else
             <h2>Shortest read</h2>
             @if (stats.ShortestByPages is { } shortest)
             {
-                <div class="stat-number" style="font-size:1.3rem;"><a href="@($"books/{shortest.BookId}")">@shortest.Title</a></div>
+                <div class="stat-highlight"><a href="@($"books/{shortest.BookId}")">@shortest.Title</a></div>
                 <div class="stat-number-sub">@shortest.Value.ToString("N0") pages</div>
             }
             else
@@ -86,7 +122,7 @@ else
             <h2>Longest listen</h2>
             @if (stats.LongestByDurationMinutes is { } longestAudio)
             {
-                <div class="stat-number" style="font-size:1.3rem;"><a href="@($"books/{longestAudio.BookId}")">@longestAudio.Title</a></div>
+                <div class="stat-highlight"><a href="@($"books/{longestAudio.BookId}")">@longestAudio.Title</a></div>
                 <div class="stat-number-sub">@FormatMinutes(longestAudio.Value)</div>
             }
             else
@@ -98,7 +134,7 @@ else
             <h2>Shortest listen</h2>
             @if (stats.ShortestByDurationMinutes is { } shortestAudio)
             {
-                <div class="stat-number" style="font-size:1.3rem;"><a href="@($"books/{shortestAudio.BookId}")">@shortestAudio.Title</a></div>
+                <div class="stat-highlight"><a href="@($"books/{shortestAudio.BookId}")">@shortestAudio.Title</a></div>
                 <div class="stat-number-sub">@FormatMinutes(shortestAudio.Value)</div>
             }
             else
@@ -106,7 +142,9 @@ else
                 <p class="muted">—</p>
             }
         </div>
+    </div>
 
+    <div class="stats-grid stats-breakdowns">
         <div class="stat-card">
             <h2>Rating distribution</h2>
             @{ var maxRatingCount = Math.Max(1, stats.RatingDistribution.Max(r => r.Count)); }
@@ -155,25 +193,6 @@ else
                     <span class="bar-row-count">@g.AverageRating.ToString("0.0")</span>
                 </div>
             }
-        </div>
-
-        <div class="stat-card stat-card-wide">
-            <h2>Added vs. read — last 12 months</h2>
-            <table class="editions-table">
-                <thead>
-                    <tr><th>Month</th><th>Added</th><th>Read</th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var month in stats.MonthlyTrend)
-                    {
-                        <tr>
-                            <td>@(new DateTime(month.Year, month.Month, 1).ToString("MMM yyyy"))</td>
-                            <td>@month.AddedCount</td>
-                            <td>@month.ReadCount</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
         </div>
     </div>
 }

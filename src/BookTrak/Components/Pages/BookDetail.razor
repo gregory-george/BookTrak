@@ -25,27 +25,33 @@ else
 {
     var book = _result.Book;
 
-    <div class="book-detail">
-        <div class="book-detail-cover">
-            @if (CoverWebPath is not null)
-            {
-                <img src="@CoverWebPath" alt="@book.Title cover" />
-            }
-            else
-            {
-                <div class="cover-placeholder" style="width:100%; aspect-ratio:2/3; display:flex; align-items:center; justify-content:center; background: var(--color-border); border-radius: var(--radius); font-size:3rem;">📕</div>
-            }
+    <section class="tinted book-hero" @key="CoverWebPath">
+        <div class="book-hero-menu">
+            <DropdownMenu ButtonClass="btn-on-tint" Title="More actions" AlignRight="true" Disabled="@_deleting">
+                <Button><SvgIcon Path="@Icons.More" Size="24" /></Button>
+                <ChildContent>
+                    @if (book.OpenLibraryWorkId is not null)
+                    {
+                        <button type="button" @onclick="RefreshAsync"><SvgIcon Path="@Icons.Refresh" />Refresh from Open Library</button>
+                    }
+                    <button type="button" @onclick="ToggleBookIgnoredAsync"><SvgIcon Path="@Icons.Eye" />@(book.IsIgnored ? "Stop ignoring" : "Ignore this book")</button>
+                    <button type="button" class="menu-danger" @onclick="DeleteBookAsync"><SvgIcon Path="@Icons.Trash" />Delete this book</button>
+                </ChildContent>
+            </DropdownMenu>
         </div>
-        <div class="book-detail-info">
+        <div class="book-hero-cover">
+            <BookCover Title="@book.Title" WebPath="@CoverWebPath" Tint="true" />
+        </div>
+        <div class="book-hero-info">
             <h1>@book.Title</h1>
             @if (!string.IsNullOrWhiteSpace(book.Subtitle))
             {
-                <p class="book-detail-subtitle">@book.Subtitle</p>
+                <span class="book-hero-subtitle">@book.Subtitle</span>
             }
 
             @if (_result.Authors.Count > 0)
             {
-                <p>
+                <span>
                     by
                     @for (var i = 0; i < _result.Authors.Count; i++)
                     {
@@ -56,23 +62,10 @@ else
                             @:,
                         }
                     }
-                </p>
+                </span>
             }
 
-            <div class="book-detail-meta">
-                <StatusBadge Status="book.Status" />
-                @if (book.IsIgnored)
-                {
-                    <span class="status-badge status-badge-wanttoread">ignored</span>
-                }
-                @if (book.MyRating is not null)
-                {
-                    <span>My rating: <StarRating Value="book.MyRating" ShowNumber="true" /></span>
-                }
-                @if (book.AverageRating is not null)
-                {
-                    <span>Average: <StarRating Value="book.AverageRating" ShowNumber="true" /> (@book.RatingsCount ratings)</span>
-                }
+            <div class="book-hero-meta">
                 @if (book.Series is not null)
                 {
                     <span><a href="@($"series/{book.Series.Id}")">@book.Series.Name</a> @(book.SeriesPosition is not null ? $"#{book.SeriesPosition}" : "")</span>
@@ -81,51 +74,65 @@ else
                 {
                     <span>First published @book.FirstPublishDate</span>
                 }
+                @if (book.AverageRating is not null)
+                {
+                    <span>Average <StarRating Value="book.AverageRating" ShowNumber="true" /> (@book.RatingsCount ratings)</span>
+                }
+                @if (book.IsIgnored)
+                {
+                    <span>Ignored</span>
+                }
             </div>
 
-            @if (!string.IsNullOrWhiteSpace(book.Description))
-            {
-                <p>@book.Description</p>
-            }
+            <div class="segmented" role="group" aria-label="Reading status">
+                @foreach (var status in StatusChoices)
+                {
+                    <button type="button" aria-pressed="@(_status == status ? "true" : "false")" @onclick="() => SetStatusAsync(status)">@status.Label()</button>
+                }
+            </div>
 
+            @if (_status == BookStatus.Read)
+            {
+                <div class="book-hero-rating">
+                    <RatingPicker Value="_myRating" ValueChanged="OnRatingChangedAsync" />
+                    @if (_myRating is null)
+                    {
+                        <span>Not rated yet</span>
+                    }
+                </div>
+            }
+            <span aria-live="polite">@_statusMessage</span>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(book.Description))
+    {
+        <p class="book-about">@book.Description</p>
+    }
+
+    <div class="panel-row">
+        @if (_status is BookStatus.Reading or BookStatus.Read)
+        {
             <div class="status-editor">
+                <h2>Your reading</h2>
                 <div class="toolbar">
                     <label>
-                        Status
-                        <select class="sort-select" value="@_status" @onchange="OnStatusChanged">
-                            <option value="@BookStatus.None">None</option>
-                            <option value="@BookStatus.WantToRead">Want to read</option>
-                            <option value="@BookStatus.Reading">Reading</option>
-                            <option value="@BookStatus.Read">Read</option>
-                        </select>
+                        Started
+                        <input class="search-box" type="date" value="@_dateStarted?.ToString("yyyy-MM-dd")" @onchange="OnDateStartedChangedAsync" />
                     </label>
-
-                    @if (_status is BookStatus.Reading or BookStatus.Read)
-                    {
-                        <label>
-                            Started
-                            <input class="search-box" type="date" value="@_dateStarted?.ToString("yyyy-MM-dd")" @onchange="OnDateStartedChanged" />
-                        </label>
-                    }
 
                     @if (_status == BookStatus.Read)
                     {
                         <label>
                             Finished
-                            <input class="search-box" type="date" value="@_dateRead?.ToString("yyyy-MM-dd")" @onchange="OnDateReadChanged" />
+                            <input class="search-box" type="date" value="@_dateRead?.ToString("yyyy-MM-dd")" @onchange="OnDateReadChangedAsync" />
                         </label>
-
-                        @* Not a <label>: it would forward every star click to the picker's clear button. *@
-                        <div class="status-field">
-                            My rating
-                            <RatingPicker Value="_myRating" ValueChanged="OnRatingChanged" />
-                        </div>
 
                         @if (_result.Editions.Count > 0)
                         {
                             <label>
                                 Read edition
-                                <select class="sort-select" value="@_readEditionId" @onchange="OnReadEditionChanged">
+                                <select class="sort-select" value="@_readEditionId" @onchange="OnReadEditionChangedAsync">
                                     <option value="">(unspecified)</option>
                                     @foreach (var edition in _result.Editions)
                                     {
@@ -135,82 +142,57 @@ else
                             </label>
                         }
                     }
-
-                    <button class="btn-primary" disabled="@_savingStatus" @onclick="SaveStatusAsync">
-                        @(_savingStatus ? "Saving…" : "Save")
-                    </button>
-
-                    <button class="btn-primary" @onclick="ToggleBookIgnoredAsync">
-                        @(book.IsIgnored ? "Un-ignore" : "Ignore")
-                    </button>
-
-                    <button class="btn-danger" disabled="@_deleting" @onclick="DeleteBookAsync">
-                        @(_deleting ? "Deleting…" : "Delete")
-                    </button>
                 </div>
-                @if (_statusMessage is not null)
-                {
-                    <p class="muted">@_statusMessage</p>
-                }
             </div>
+        }
 
-            <div class="status-editor">
-                <div class="toolbar">
-                    <label>
-                        Series
-                        <input class="search-box" placeholder="e.g. The Stormlight Archive" value="@_seriesName" @oninput="@(e => _seriesName = e.Value?.ToString())" />
-                    </label>
-                    <label>
-                        Position
-                        <input class="search-box" style="width:6rem;" placeholder="e.g. 3.5" value="@_seriesPosition" @oninput="@(e => _seriesPosition = e.Value?.ToString())" />
-                    </label>
-                    <button class="btn-primary" disabled="@_savingSeries" @onclick="SaveSeriesAsync">
-                        @(_savingSeries ? "Saving…" : "Save series")
-                    </button>
-                </div>
-                @if (_seriesMessage is not null)
-                {
-                    <p class="muted">@_seriesMessage</p>
-                }
+        <div class="status-editor">
+            <h2>Series</h2>
+            <div class="toolbar">
+                <label style="flex:1 1 14rem;">
+                    Name
+                    <input class="search-box" placeholder="e.g. The Stormlight Archive" value="@_seriesName" @oninput="@(e => _seriesName = e.Value?.ToString())" />
+                </label>
+                <label>
+                    Position
+                    <input class="search-box" style="width:6rem;" placeholder="e.g. 3.5" value="@_seriesPosition" @oninput="@(e => _seriesPosition = e.Value?.ToString())" />
+                </label>
+                <button class="btn-secondary" style="align-self:end;" disabled="@_savingSeries" @onclick="SaveSeriesAsync">
+                    @(_savingSeries ? "Saving…" : "Save series")
+                </button>
             </div>
-
-            @if (book.OpenLibraryWorkId is not null)
+            @if (_seriesMessage is not null)
             {
-                <p class="muted" style="margin-top:1rem;">
-                    @if (SyncStatus.IsStale(book.LastSyncedUtc))
-                    {
-                        <span class="status-badge status-badge-wanttoread">stale</span>
-                    }
-                    @(book.LastSyncedUtc is { } synced ? $" Last synced {synced:yyyy-MM-dd HH:mm} UTC" : " Never synced")
-                    <button class="btn-primary" style="margin-left:0.75rem;" disabled="@_refreshing" @onclick="RefreshAsync">
-                        @(_refreshing ? "Refreshing…" : "Refresh")
-                    </button>
-                </p>
-                @if (_refreshMessage is not null)
-                {
-                    <p class="muted">@_refreshMessage</p>
-                }
+                <p class="muted">@_seriesMessage</p>
             }
         </div>
     </div>
 
+    @if (book.OpenLibraryWorkId is not null)
+    {
+        <p class="muted" aria-live="polite">
+            @if (_refreshing)
+            {
+                @:Refreshing from Open Library…
+            }
+            else
+            {
+                @(book.LastSyncedUtc is { } synced ? $"Last synced with Open Library {synced:yyyy-MM-dd HH:mm} UTC{(SyncStatus.IsStale(synced) ? " (stale)" : "")}." : "Never synced with Open Library.")
+                @_refreshMessage
+            }
+        </p>
+    }
+
     <div class="page-header" style="margin-top:2rem;">
         <h2 style="margin:0;">Editions (@_result.Editions.Count)</h2>
-        <div class="toolbar">
-            <div class="add-edition-menu">
-                <button class="btn-primary" @onclick="ToggleAddMenu">
-                    @(_addMenuOpen ? "Add edition ▴" : "+ Add edition ▾")
-                </button>
-                @if (_addMenuOpen)
-                {
-                    <div class="add-edition-dropdown">
-                        <button @onclick="@(() => OpenAddPanel(AddPanel.Manual))">✏️ Manually add information</button>
-                        <button @onclick="@(() => OpenAddPanel(AddPanel.Physical))">📖 Search for a physical book</button>
-                        <button @onclick="@(() => OpenAddPanel(AddPanel.Audiobook))">🎧 Search for an audiobook</button>
-                    </div>
-                }
-            </div>
-        </div>
+        <DropdownMenu ButtonClass="btn-primary" AlignRight="true">
+            <Button><SvgIcon Path="@Icons.Plus" Size="18" /> Add edition</Button>
+            <ChildContent>
+                <button type="button" @onclick="@(() => OpenAddPanel(AddPanel.Physical))"><SvgIcon Path="@Icons.Book" />Search for a physical book</button>
+                <button type="button" @onclick="@(() => OpenAddPanel(AddPanel.Audiobook))"><SvgIcon Path="@Icons.Headphones" />Search for an audiobook</button>
+                <button type="button" @onclick="@(() => OpenAddPanel(AddPanel.Manual))"><SvgIcon Path="@Icons.Edit" />Enter the details manually</button>
+            </ChildContent>
+        </DropdownMenu>
     </div>
 
     @if (_addPanel == AddPanel.Physical)
@@ -219,7 +201,7 @@ else
             <div class="toolbar">
                 <input class="search-box" type="search" placeholder="Search Open Library books…"
                        value="@_physicalSearchText" @oninput="OnPhysicalSearchInput" />
-                <button class="btn-primary" @onclick="CloseAddPanel">Cancel</button>
+                <button class="btn-secondary" @onclick="CloseAddPanel">Cancel</button>
             </div>
 
             @if (_physicalError is not null)
@@ -279,10 +261,10 @@ else
     {
         <div class="status-editor">
             <div class="toolbar">
-                <button class="btn-primary" disabled="@_searchingAudiobooks" @onclick="FindMatchingAudiobookAsync">
+                <button class="btn-secondary" disabled="@_searchingAudiobooks" @onclick="FindMatchingAudiobookAsync">
                     @(_searchingAudiobooks ? "Searching…" : "Search Audible again")
                 </button>
-                <button class="btn-primary" @onclick="CloseAddPanel">Cancel</button>
+                <button class="btn-secondary" @onclick="CloseAddPanel">Cancel</button>
             </div>
 
             @if (_searchingAudiobooks)
@@ -343,7 +325,7 @@ else
                         <option value="@EditionFormat.Audiobook">Audiobook</option>
                     </select>
                 </label>
-                <button class="btn-primary" @onclick="CloseAddPanel" style="align-self:end;">Cancel</button>
+                <button class="btn-secondary" @onclick="CloseAddPanel" style="align-self:end;">Cancel</button>
             </div>
 
             @if (_newEditionFormat == EditionFormat.Audiobook)
@@ -415,79 +397,56 @@ else
     }
     else
     {
-        <table class="editions-table">
-            <thead>
-                <tr>
-                    <th>Cover</th>
-                    <th>Format</th>
-                    <th>ISBN</th>
-                    <th>ASIN</th>
-                    <th>Pages</th>
-                    <th>Language</th>
-                    <th>Publisher</th>
-                    <th>Published</th>
-                    <th>Narrator</th>
-                    <th>Duration</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var edition in _result.Editions)
-                {
-                    <tr>
-                        <td>
-                            @{
-                                var editionCover = CoverPaths.ToWebPath(edition.CoverPath);
-                            }
-                            @if (editionCover is not null)
-                            {
-                                <img class="edition-cover-thumb" src="@editionCover" alt="@(edition.Format) cover" />
-                            }
-                            else
-                            {
-                                <div class="edition-cover-thumb edition-cover-thumb-placeholder">@(edition.Format == EditionFormat.Audiobook ? "🎧" : "📕")</div>
-                            }
-                        </td>
-                        <td>
-                            @edition.Format
-                            @if (book.PreferredEditionId == edition.Id)
-                            {
-                                <span class="muted"> (preferred)</span>
-                            }
-                            @if (edition.IsIgnored)
-                            {
-                                <span class="muted"> (ignored)</span>
-                            }
-                        </td>
-                        <td>@(edition.Isbn13 ?? edition.Isbn10 ?? "—")</td>
-                        <td>@(edition.Asin ?? "—")</td>
-                        <td>@(edition.NumberOfPages?.ToString() ?? "—")</td>
-                        <td>@(edition.Language ?? "—")</td>
-                        <td>@(edition.Publisher ?? "—")</td>
-                        <td>@FormatPublishDate(edition.PublishDate)</td>
-                        <td>@(edition.Narrator ?? "—")</td>
-                        <td>@FormatDuration(edition.DurationSeconds)</td>
-                        <td>
-                            <div class="add-edition-menu">
-                                <button class="btn-primary" disabled="@(_deletingEditionId == edition.Id)" @onclick="() => ToggleActionsMenu(edition.Id)">
-                                    @(_deletingEditionId == edition.Id ? "Deleting…" : (_actionsMenuEditionId == edition.Id ? "Actions ▴" : "Actions ▾"))
-                                </button>
-                                @if (_actionsMenuEditionId == edition.Id)
+        <div class="edition-grid">
+            @foreach (var edition in _result.Editions)
+            {
+                var editionCover = CoverPaths.ToWebPath(edition.CoverPath);
+                var isPreferred = book.PreferredEditionId == edition.Id;
+                <div class="edition-card @(isPreferred ? "edition-card-preferred" : null)" @key="edition.Id">
+                    @if (editionCover is not null)
+                    {
+                        <img class="edition-cover-thumb" src="@editionCover" alt="@(edition.Format) cover" />
+                    }
+                    else
+                    {
+                        <div class="edition-cover-thumb edition-cover-thumb-placeholder"><SvgIcon Path="@FormatIcon(edition.Format)" Size="28" /></div>
+                    }
+                    <div class="edition-card-info">
+                        <div class="edition-card-header">
+                            <SvgIcon Path="@FormatIcon(edition.Format)" Size="18" />
+                            <span>
+                                @edition.Format
+                                @if (isPreferred)
                                 {
-                                    <div class="add-edition-dropdown">
-                                        @if (book.PreferredEditionId != edition.Id && !edition.IsIgnored)
-                                        {
-                                            <button @onclick="() => MakePreferredEditionAsync(edition.Id)">⭐ Make this the preferred edition</button>
-                                        }
-                                        <button @onclick="() => DeleteEditionAsync(edition.Id)">🗑️ Delete this edition</button>
-                                    </div>
+                                    <span class="muted"> (preferred)</span>
                                 }
-                            </div>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+                                @if (edition.IsIgnored)
+                                {
+                                    <span class="muted"> (ignored)</span>
+                                }
+                            </span>
+                            <DropdownMenu Title="Edition actions" AlignRight="true" Disabled="@(_deletingEditionId == edition.Id)">
+                                <Button><SvgIcon Path="@Icons.More" /></Button>
+                                <ChildContent>
+                                    @if (!isPreferred && !edition.IsIgnored)
+                                    {
+                                        <button type="button" @onclick="() => MakePreferredEditionAsync(edition.Id)"><SvgIcon Path="@Icons.Star" />Make this the preferred edition</button>
+                                    }
+                                    <button type="button" class="menu-danger" @onclick="() => DeleteEditionAsync(edition.Id)"><SvgIcon Path="@Icons.Trash" />Delete this edition</button>
+                                </ChildContent>
+                            </DropdownMenu>
+                        </div>
+                        <dl>
+                            @foreach (var (label, value) in EditionDetails(edition))
+                            {
+                                <dt>@label</dt>
+                                <dd>@value</dd>
+                            }
+                        </dl>
+                    </div>
+                </div>
+            }
+        </div>
     }
 }
 
@@ -500,12 +459,13 @@ else
     private bool _refreshing;
     private string? _refreshMessage;
 
+    private static readonly BookStatus[] StatusChoices = [BookStatus.WantToRead, BookStatus.Reading, BookStatus.Read, BookStatus.None];
+
     private BookStatus _status;
     private DateTime? _dateStarted;
     private DateTime? _dateRead;
     private double? _myRating;
     private int? _readEditionId;
-    private bool _savingStatus;
     private string? _statusMessage;
 
     private string? _seriesName;
@@ -513,7 +473,6 @@ else
     private bool _savingSeries;
     private string? _seriesMessage;
 
-    private bool _addMenuOpen;
     private enum AddPanel { None, Manual, Physical, Audiobook }
     private AddPanel _addPanel = AddPanel.None;
 
@@ -552,7 +511,6 @@ else
         _audiobookCandidates = null;
         _audiobookMessage = null;
         _addedCandidateAsins.Clear();
-        _addMenuOpen = false;
         _addPanel = AddPanel.None;
         _addEditionMessage = null;
         _physicalSearchText = null;
@@ -581,49 +539,97 @@ else
         _seriesPosition = result.Book.SeriesPosition;
     }
 
-    private void OnStatusChanged(ChangeEventArgs e)
+    private async Task SetStatusAsync(BookStatus status)
     {
-        if (Enum.TryParse<BookStatus>(e.Value?.ToString(), out var status))
+        if (status == _status)
         {
-            _status = status;
-            if (status == BookStatus.Reading && _dateStarted is null)
-            {
-                _dateStarted = DateTime.Today;
-            }
-            else if (status == BookStatus.Read && _dateRead is null)
-            {
-                _dateRead = DateTime.Today;
-            }
+            return;
         }
+
+        // Saving clears whatever the new status has no use for, so one stray click could lose it.
+        var cleared = DetailsClearedBy(status);
+        if (cleared.Count > 0 && !await JS.ConfirmAsync(
+            $"Change “{_result!.Book.Title}” to {status.Label()}? This clears its {string.Join(", ", cleared)}."))
+        {
+            return;
+        }
+
+        _status = status;
+        if (status == BookStatus.Reading)
+        {
+            _dateStarted ??= DateTime.Today;
+        }
+        else if (status == BookStatus.Read)
+        {
+            _dateRead ??= DateTime.Today;
+        }
+
+        await SaveStatusAsync();
     }
 
-    private void OnDateStartedChanged(ChangeEventArgs e)
-        => _dateStarted = DateTime.TryParse(e.Value?.ToString(), out var d) ? d : null;
+    /// <summary>What the user would lose by moving to the given status. Dates of today don't count:
+    /// they are what picking a status fills in, so undoing a wrong pick needs no warning.</summary>
+    private List<string> DetailsClearedBy(BookStatus status)
+    {
+        List<string> cleared = [];
+        if (status is not (BookStatus.Reading or BookStatus.Read) && _dateStarted is { } started && started != DateTime.Today)
+        {
+            cleared.Add("start date");
+        }
 
-    private void OnDateReadChanged(ChangeEventArgs e)
-        => _dateRead = DateTime.TryParse(e.Value?.ToString(), out var d) ? d : null;
+        if (status != BookStatus.Read)
+        {
+            if (_dateRead is { } read && read != DateTime.Today) cleared.Add("finish date");
+            if (_myRating is not null) cleared.Add("rating");
+            if (_readEditionId is not null) cleared.Add("read edition");
+        }
 
-    private void OnRatingChanged(double? value) => _myRating = value;
+        return cleared;
+    }
 
-    private void OnReadEditionChanged(ChangeEventArgs e)
-        => _readEditionId = int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+    private async Task OnDateStartedChangedAsync(ChangeEventArgs e)
+    {
+        _dateStarted = DateTime.TryParse(e.Value?.ToString(), out var d) ? d : null;
+        await SaveStatusAsync();
+    }
 
+    private async Task OnDateReadChangedAsync(ChangeEventArgs e)
+    {
+        _dateRead = DateTime.TryParse(e.Value?.ToString(), out var d) ? d : null;
+        await SaveStatusAsync();
+    }
+
+    private async Task OnRatingChangedAsync(double? value)
+    {
+        _myRating = value;
+        await SaveStatusAsync();
+    }
+
+    private async Task OnReadEditionChangedAsync(ChangeEventArgs e)
+    {
+        _readEditionId = int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        await SaveStatusAsync();
+    }
+
+    /// <summary>Saves the reading state as shown. Doesn't reload the book, which would discard a
+    /// series name still being typed.</summary>
     private async Task SaveStatusAsync()
     {
-        _savingStatus = true;
-        _statusMessage = null;
+        if (_status is not (BookStatus.Reading or BookStatus.Read))
+        {
+            _dateStarted = null;
+        }
 
-        await LibraryWriteService.UpdateStatusAsync(
-            BookId,
-            _status,
-            _status is BookStatus.Reading or BookStatus.Read ? _dateStarted : null,
-            _status == BookStatus.Read ? _dateRead : null,
-            _status == BookStatus.Read ? _myRating : null,
-            _status == BookStatus.Read ? _readEditionId : null);
+        if (_status != BookStatus.Read)
+        {
+            _dateRead = null;
+            _myRating = null;
+            _readEditionId = null;
+        }
 
-        await LoadAsync();
-        _statusMessage = "Saved.";
-        _savingStatus = false;
+        _statusMessage = "Saving…";
+        await LibraryWriteService.UpdateStatusAsync(BookId, _status, _dateStarted, _dateRead, _myRating, _readEditionId);
+        _statusMessage = "Saved";
     }
 
     private async Task SaveSeriesAsync()
@@ -672,14 +678,9 @@ else
     }
 
     private int? _deletingEditionId;
-    private int? _actionsMenuEditionId;
-
-    private void ToggleActionsMenu(int editionId)
-        => _actionsMenuEditionId = _actionsMenuEditionId == editionId ? null : editionId;
 
     private async Task MakePreferredEditionAsync(int editionId)
     {
-        _actionsMenuEditionId = null;
         await LibraryWriteService.SetPreferredEditionAsync(editionId);
         await LoadAsync();
         StateHasChanged();
@@ -691,8 +692,6 @@ else
         {
             return;
         }
-
-        _actionsMenuEditionId = null;
 
         var edition = _result?.Editions.FirstOrDefault(e => e.Id == editionId);
         if (edition is null)
@@ -718,11 +717,8 @@ else
         StateHasChanged();
     }
 
-    private void ToggleAddMenu() => _addMenuOpen = !_addMenuOpen;
-
     private async Task OpenAddPanel(AddPanel panel)
     {
-        _addMenuOpen = false;
         _addPanel = panel;
         _addEditionMessage = null;
 
@@ -960,11 +956,36 @@ else
         _refreshing = false;
     }
 
-    private static string FormatPublishDate(string? publishDate)
+    private static string FormatIcon(EditionFormat format) => format switch
+    {
+        EditionFormat.Audiobook => Icons.Headphones,
+        EditionFormat.Ebook => Icons.Tablet,
+        _ => Icons.Book,
+    };
+
+    /// <summary>The edition's recorded details; anything unknown is left out.</summary>
+    private static IEnumerable<(string Label, string Value)> EditionDetails(Edition edition)
+    {
+        (string Label, string? Value)[] details =
+        [
+            ("ISBN", edition.Isbn13 ?? edition.Isbn10),
+            ("ASIN", edition.Asin),
+            ("Pages", edition.NumberOfPages?.ToString()),
+            ("Duration", FormatDuration(edition.DurationSeconds)),
+            ("Narrator", edition.Narrator),
+            ("Language", edition.Language),
+            ("Publisher", edition.Publisher),
+            ("Published", FormatPublishDate(edition.PublishDate)),
+        ];
+
+        return details.Where(d => !string.IsNullOrWhiteSpace(d.Value)).Select(d => (d.Label, d.Value!));
+    }
+
+    private static string? FormatPublishDate(string? publishDate)
     {
         if (string.IsNullOrWhiteSpace(publishDate))
         {
-            return "—";
+            return null;
         }
 
         var trimmed = publishDate.Trim();
@@ -989,11 +1010,11 @@ else
         return trimmed;
     }
 
-    private static string FormatDuration(int? seconds)
+    private static string? FormatDuration(int? seconds)
     {
         if (seconds is null)
         {
-            return "—";
+            return null;
         }
 
         var span = TimeSpan.FromSeconds(seconds.Value);

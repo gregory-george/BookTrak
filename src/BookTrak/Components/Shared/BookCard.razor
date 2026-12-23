@@ -4,21 +4,15 @@
 
 <a class="book-card" href="@($"books/{Book.Id}")">
     <div class="book-card-cover">
+        <BookCover Title="@Book.Title" WebPath="@Book.CoverWebPath" />
+        <StatusBadge Status="Book.Status" />
         @if (OnDeleted.HasDelegate)
         {
-            <button type="button" class="book-card-delete" title="Delete book"
+            <button type="button" class="book-card-delete" title="Delete book" aria-label="Delete book"
                     disabled="@_deleting"
                     @onclick="DeleteAsync" @onclick:preventDefault="true" @onclick:stopPropagation="true">
-                ✕
+                <SvgIcon Path="@Icons.Close" Size="16" />
             </button>
-        }
-        @if (Book.CoverWebPath is not null)
-        {
-            <img src="@Book.CoverWebPath" alt="@Book.Title cover" loading="lazy" />
-        }
-        else
-        {
-            <span class="cover-placeholder">📕</span>
         }
     </div>
     <div class="book-card-body">
@@ -27,26 +21,9 @@
         {
             <div class="book-card-author">@Book.AuthorNames</div>
         }
-        @if (Book.EarliestPublishYear is not null || Book.EditionCount > 0)
-        {
-            <div class="book-card-meta">
-                @if (Book.EarliestPublishYear is not null)
-                {
-                    <span>@Book.EarliestPublishYear</span>
-                }
-                @if (Book.EditionCount > 0)
-                {
-                    <span>@Book.EditionCount edition@(Book.EditionCount == 1 ? "" : "s")</span>
-                }
-            </div>
-        }
-        @if (!string.IsNullOrWhiteSpace(Book.Description))
-        {
-            <div class="book-card-description">@Book.Description</div>
-        }
         <div class="book-card-footer">
             <StarRating Value="@(Book.MyRating ?? Book.AverageRating)" />
-            <StatusBadge Status="Book.Status" />
+            <span>@Book.EarliestPublishYear</span>
         </div>
     </div>
 </a>

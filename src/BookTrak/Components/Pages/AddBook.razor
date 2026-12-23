@@ -75,7 +75,7 @@ else if (_results.Count > 0)
 
 <p class="muted">Try the audiobook catalog — many titles Open Library doesn't carry are on Audible.</p>
 <div class="toolbar">
-    <button class="btn-primary" disabled="@(string.IsNullOrWhiteSpace(_searchText) || _searchingAudiobooks)" @onclick="SearchAudiobooksAsync">
+    <button class="btn-secondary" disabled="@(string.IsNullOrWhiteSpace(_searchText) || _searchingAudiobooks)" @onclick="SearchAudiobooksAsync">
         @(_searchingAudiobooks ? "Searching audiobooks…" : "Search audiobooks instead")
     </button>
     @if (string.IsNullOrWhiteSpace(_searchText))

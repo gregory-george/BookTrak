@@ -28,11 +28,11 @@
 <div style="margin-top:1.5rem;">
     @if (!_scanning)
     {
-        <button class="btn-primary" @onclick="StartScanAsync">📷 Scan barcode</button>
+        <button class="btn-secondary" @onclick="StartScanAsync"><SvgIcon Path="@Icons.Barcode" /> Scan barcode</button>
     }
     else
     {
-        <button class="btn-primary" @onclick="StopScanAsync">Stop scanning</button>
+        <button class="btn-secondary" @onclick="StopScanAsync">Stop scanning</button>
     }
 </div>
 

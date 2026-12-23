@@ -1,0 +1,10 @@
+<svg class="icon" width="@Size" height="@Size" viewBox="0 0 24 24" aria-hidden="true"><path d="@Path"></path></svg>
+
+@code {
+    /// <summary>One of the <see cref="Icons"/> constants.</summary>
+    [Parameter, EditorRequired]
+    public string Path { get; set; } = "";
+
+    [Parameter]
+    public int Size { get; set; } = 20;
+}

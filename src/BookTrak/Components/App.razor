@@ -1,5 +1,6 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@using BookTrak.Hosting
+<!DOCTYPE html>
+<html lang="en" data-theme="@_theme">
 
 <head>
     <meta charset="utf-8" />
@@ -24,6 +25,11 @@
     <script src="@Assets["lib/zxing/zxing-browser.min.js"]"></script>
     <script src="@Assets["barcode-scanner.js"]"></script>
     <script src="@Assets["library-grid.js"]"></script>
+    <script src="@Assets["appearance.js"]"></script>
 </body>
 
 </html>
+
+@code {
+    private readonly string _theme = AppConfig.LoadOrCreate().Theme == AppTheme.Dark ? "dark" : "light";
+}

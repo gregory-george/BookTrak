@@ -9,7 +9,7 @@ BookTrak runs a local web UI in your browser, backed by a small .NET process on 
 - Track books and audiobooks under a single `Author → Work → Edition` model — an audiobook is just another edition of a book, alongside its print/ebook editions.
 - Add books by searching Open Library, by ISBN (including barcode scanning), or fully manually.
 - Add audiobook editions by searching Audible's catalog, pasting an Audible ASIN (both enriched via audnexus), or entering details by hand.
-- Track your reading state per book: Want to Read → Reading → Read, with date started/finished, half-star ratings, and which edition you actually read/listened to. Edit it on the book page, or for many books at once in the Reading Log.
+- Track your reading state per book: Want to read → Reading → Read, with date started/finished, half-star ratings, and which edition you actually read/listened to. Edit it on the book page, or for many books at once in the Reading Log.
 - Per-author "what am I missing" gap list against their full Open Library catalog.
 - Library-wide search, sort, and faceted filtering (status, format, series, rating).
 - Series view with reading order, gaps, and a "what's next" suggestion.
@@ -48,7 +48,7 @@ Everything is relative to the `.exe`, so the whole install is portable — copy 
 ```
 BookTrak/
 ├── BookTrak.exe   # self-contained single file
-├── config.json    # port, API contact info, sort preferences
+├── config.json    # port, API contact info, sort, theme and menu preferences
 ├── BookTrak.db    # SQLite database (+ -wal, -shm while running)
 ├── BookTrak.lock  # live port + PID, removed on clean shutdown
 ├── covers/        # cached cover images — not backed up, re-fetched on demand
