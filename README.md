@@ -59,7 +59,7 @@ BookTrak/
 
 - No app-level authentication — BookTrak binds only to `127.0.0.1`, so any process or user on the same machine can reach it. This is the accepted trade-off for a single-user local app.
 - Audiobook metadata comes from audnexus, keyed by Audible ASIN. Title/author search can suggest a candidate ASIN (best-effort, via Audible's unofficial catalog search), but pasting a known ASIN remains the reliable path.
-- No CSV export yet; the database file plus its automatic backups are the supported way to keep or move your data.
+- No CSV export; the database file plus its automatic backups are the supported way to keep or move your data.
 
 ## License
 

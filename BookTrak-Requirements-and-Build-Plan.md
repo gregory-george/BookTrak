@@ -8,12 +8,15 @@
 > | Publish settings (§12) | `RuntimeIdentifier`, `SelfContained` and `PublishSingleFile` in the csproj | Passed on the publish command line. The csproj also has a workaround that makes Blazor's scripts load under `WinExe`. |
 > | Backups (§7, §10, §11) | Suffixed to the second, `yyyyMMddTHHmmss` | At most one a day, `yyyyMMdd` suffix |
 > | Sync timestamps (§7) | In `config.json` | `LastSyncedUtc` on `Author` and `Book` |
+> | Settings (§4) | Partly in a `Settings` table | All in `config.json`. The table exists but is unused. |
 > | Ignored editions (§5, §6, §11) | Ignore/un-ignore in the UI, one toggle for both levels | Editions are deleted instead. The toggle covers books only. `Edition.IsIgnored` remains for older data. |
 > | Genres (§4, §6) | Curated by the user | Tables, filter and stats exist, but there is no way to assign a genre yet |
 > | Library facets (§6, Phase 9) | Include owned/ignored | Status, format, genre, series and rating. Ignored is a checkbox, and "owned" doesn't exist. |
 > | Refresh (§6, Phase 6) | Open Library and audnexus | Open Library only |
 > | Title → ASIN search (§11, §14) | Deferred | Shipped, as §9.2 describes |
 > | CSV import (§6, Phase 12) | Skips books already in the library | Fills in their missing reading details, never replacing what's recorded |
+> | CSV / JSON export (§11) | Deferred | Not planned |
+> | Reading stats (§6, Phase 13) | Include an added-vs-read trend | No such trend, but a year picker and many more stats |
 > | Exit (§8) | Quit from the tray, then wait for zero activity | Also exits 5 seconds after the last tab closes. The wait is capped at 60 seconds. |
 
 > A portable, single-folder, bi-directional front-end client to manage books and audiobooks on Windows x64.
