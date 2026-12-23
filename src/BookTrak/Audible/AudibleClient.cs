@@ -6,6 +6,7 @@ using BookTrak.Hosting;
 using BookTrak.OpenLibrary;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Polly;
 
 namespace BookTrak.Audible;
 
@@ -64,7 +65,7 @@ internal sealed class AudibleClient(
                 .Select(AudibleNormalizer.Normalize)
                 .ToList();
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or ExecutionRejectedException) // Polly: timed out or circuit open
         {
             logger.LogWarning(ex, "Audible search request failed: {Url}", url);
             throw new AudibleUnavailableException($"Audible search request failed: {url}", ex);

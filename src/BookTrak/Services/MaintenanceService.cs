@@ -9,6 +9,8 @@ namespace BookTrak.Services;
 /// covers" — reusing the same logic as the automatic startup sweeps.</summary>
 public interface IMaintenanceService
 {
+    /// <summary>Backs up the current data, replacing today's backup if there is one. Returns false
+    /// if there's no database to back up.</summary>
     Task<bool> BackupNowAsync(CancellationToken cancellationToken = default);
 
     Task<int> CleanUpCoversAsync(CancellationToken cancellationToken = default);
@@ -24,7 +26,7 @@ internal sealed class MaintenanceService(
     ICoverCacheService coverCache) : IMaintenanceService
 {
     public Task<bool> BackupNowAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(DatabaseStartup.CreateBackup());
+        Task.FromResult(DatabaseStartup.CreateBackup(replaceToday: true));
 
     public Task<int> CleanUpCoversAsync(CancellationToken cancellationToken = default) =>
         OrphanCoverCleanup.SweepAsync(contextFactory, cancellationToken);

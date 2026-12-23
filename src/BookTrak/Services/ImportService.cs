@@ -18,7 +18,8 @@ public sealed record ImportResult(int Imported, int Skipped, int Unresolved, IRe
 /// same add-by-ISBN path used elsewhere (BookTrak.Services.LibraryWriteService.AddByIsbnAsync),
 /// which already dedupes against existing editions and throttles/caches Open Library calls — no
 /// separate rate-limit layer is needed here. Rows are processed strictly sequentially so a
-/// large first import doesn't burst OL/cover requests.</summary>
+/// large first import doesn't burst OL/cover requests. Reading state already recorded for a book
+/// is never overwritten, so re-importing a newer export is safe.</summary>
 public interface IImportService
 {
     Task<ImportResult> ImportAsync(string csvContent, IProgress<ImportRowResult>? progress = null, CancellationToken cancellationToken = default);
@@ -89,23 +90,17 @@ internal sealed class ImportService(ILibraryWriteService libraryWriteService) : 
             return new ImportRowResult(row.RowNumber, row.Title, ImportRowOutcome.Unresolved, $"Open Library has no edition for ISBN '{row.Isbn}'.");
         }
 
-        if (row.Status != BookStatus.None || row.Rating is not null || row.DateRead is not null)
-        {
-            await libraryWriteService.UpdateStatusAsync(
-                added.BookId,
-                row.Status,
-                dateStarted: null,
-                dateRead: row.Status == BookStatus.Read ? row.DateRead : null,
-                myRating: row.Status == BookStatus.Read ? row.Rating : null,
-                readEditionId: null,
-                cancellationToken).ConfigureAwait(false);
-        }
+        var updated = await libraryWriteService
+            .ApplyImportedReadingStateAsync(added.BookId, row.Status, row.DateRead, row.Rating, cancellationToken)
+            .ConfigureAwait(false);
 
         return new ImportRowResult(
             row.RowNumber,
             row.Title,
             ImportRowOutcome.Imported,
-            added.WasAlreadyInLibrary ? "Already in library — reading state updated." : "Added.");
+            !added.WasAlreadyInLibrary ? "Added."
+                : updated ? "Already in library — missing reading details filled in."
+                : "Already in library — nothing new to add.");
     }
 
 }

@@ -5,6 +5,7 @@ using BookTrak.OpenLibrary.Models;
 using BookTrak.OpenLibrary.Raw;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Polly;
 
 namespace BookTrak.OpenLibrary;
 
@@ -87,7 +88,7 @@ internal sealed class OpenLibraryClient(
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             return await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, cancellationToken).ConfigureAwait(false);
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or ExecutionRejectedException) // Polly: timed out or circuit open
         {
             logger.LogWarning(ex, "Open Library request failed: {Url}", relativeUrl);
             throw new OpenLibraryUnavailableException($"Open Library request failed: {relativeUrl}", ex);

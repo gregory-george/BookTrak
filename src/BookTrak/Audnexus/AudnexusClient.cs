@@ -6,6 +6,7 @@ using BookTrak.Hosting;
 using BookTrak.OpenLibrary;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Polly;
 
 namespace BookTrak.Audnexus;
 
@@ -39,7 +40,7 @@ internal sealed class AudnexusClient(
             var raw = await JsonSerializer.DeserializeAsync<RawAudnexusBook>(stream, JsonOptions, cancellationToken).ConfigureAwait(false);
             return raw is null ? null : AudnexusNormalizer.Normalize(raw);
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or ExecutionRejectedException) // Polly: timed out or circuit open
         {
             logger.LogWarning(ex, "audnexus request failed: {Url}", url);
             throw new AudnexusUnavailableException($"audnexus request failed: {url}", ex);

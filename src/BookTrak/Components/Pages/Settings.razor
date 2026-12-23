@@ -22,7 +22,7 @@
 
 <div class="status-editor">
     <h2 style="margin-top:0;">Backups</h2>
-    <p class="muted">BookTrak backs up the database automatically on every startup and keeps the last 10. Use this to take an extra backup right now.</p>
+    <p class="muted">BookTrak backs up the database the first time it starts each day and keeps the last 10. Use this to replace today's backup with your latest changes.</p>
     <button class="btn-primary" disabled="@_backingUp" @onclick="BackupNowAsync">
         @(_backingUp ? "Backing up…" : "Back up now")
     </button>
@@ -57,8 +57,15 @@
         _backingUp = true;
         _backupMessage = null;
 
-        var created = await MaintenanceService.BackupNowAsync();
-        _backupMessage = created ? "Backup created." : "No database exists yet — nothing to back up.";
+        try
+        {
+            var created = await MaintenanceService.BackupNowAsync();
+            _backupMessage = created ? "Backup created." : "No database exists yet — nothing to back up.";
+        }
+        catch (Exception ex)
+        {
+            _backupMessage = $"Couldn't create the backup: {ex.Message}";
+        }
 
         _backingUp = false;
     }

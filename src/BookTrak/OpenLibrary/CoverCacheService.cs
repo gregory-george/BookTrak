@@ -1,6 +1,7 @@
 using BookTrak.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Polly;
 
 namespace BookTrak.OpenLibrary;
 
@@ -47,7 +48,7 @@ internal sealed class CoverCacheService(
             File.Move(tempPath, localPath, overwrite: true);
             return localPath;
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or ExecutionRejectedException or IOException or TaskCanceledException)
         {
             logger.LogWarning(ex, "External cover fetch failed for {CacheKey} ({Url}) — will retry on next request", cacheKey, url);
             return null;
@@ -93,7 +94,7 @@ internal sealed class CoverCacheService(
             File.Move(tempPath, localPath, overwrite: true);
             return localPath;
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or ExecutionRejectedException or IOException or TaskCanceledException)
         {
             logger.LogWarning(ex, "Cover fetch failed for {Id} — will retry on next request", id);
             return null;

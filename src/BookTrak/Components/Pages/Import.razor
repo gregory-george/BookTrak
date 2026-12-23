@@ -13,8 +13,9 @@
     <p class="muted">
         Upload a Goodreads or StoryGraph CSV export. Each row is matched to a book by ISBN via
         Open Library — your rating, date read, and shelf/status are applied to the matched book.
-        Rows already in your library are matched, not duplicated; rows with no ISBN or no Open
-        Library match are listed below instead of being silently skipped.
+        Books already in your library aren't duplicated, and only their missing details are filled
+        in: your own ratings and dates are never replaced. Rows with no ISBN or no Open Library
+        match are listed below instead of being silently skipped.
     </p>
     <InputFile OnChange="OnFileSelectedAsync" disabled="@_importing" />
     @if (_importing)

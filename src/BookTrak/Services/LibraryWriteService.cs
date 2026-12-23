@@ -130,6 +130,12 @@ public interface ILibraryWriteService
     /// the nearest half-star.</summary>
     Task UpdateStatusAsync(int bookId, BookStatus status, DateTime? dateStarted, DateTime? dateRead, double? myRating, int? readEditionId, CancellationToken cancellationToken = default);
 
+    /// <summary>Applies the reading state from an imported row without losing anything recorded
+    /// locally: Status only moves forward, and DateRead/MyRating are only filled in when empty.
+    /// DateStarted and ReadEditionId aren't in the exports, so they're left alone. Returns whether
+    /// anything changed.</summary>
+    Task<bool> ApplyImportedReadingStateAsync(int bookId, BookStatus status, DateTime? dateRead, double? myRating, CancellationToken cancellationToken = default);
+
     /// <summary>Toggles Book.IsIgnored (work-level hide).</summary>
     Task SetBookIgnoredAsync(int bookId, bool isIgnored, CancellationToken cancellationToken = default);
 
@@ -750,6 +756,28 @@ internal sealed class LibraryWriteService(
         book.ReadEditionId = readEditionId;
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<bool> ApplyImportedReadingStateAsync(int bookId, BookStatus status, DateTime? dateRead, double? myRating, CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+
+        var book = await context.Books.FirstOrDefaultAsync(b => b.Id == bookId, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Book {bookId} not found.");
+
+        if (status > book.Status)
+        {
+            book.Status = status;
+        }
+
+        // A finish date and rating only mean something on a finished book.
+        if (status == BookStatus.Read)
+        {
+            book.DateRead ??= dateRead;
+            book.MyRating ??= myRating is { } rating ? ClampToHalfStar(rating) : null;
+        }
+
+        return await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false) > 0;
     }
 
     public async Task SetBookIgnoredAsync(int bookId, bool isIgnored, CancellationToken cancellationToken = default)
