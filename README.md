@@ -30,7 +30,7 @@ On first run BookTrak creates everything it needs next to the exe: a SQLite data
 
 ## Building from source
 
-Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+Requires the [.NET 11 SDK](https://dotnet.microsoft.com/download).
 
 ```
 dotnet run --project src/BookTrak/BookTrak.csproj   # dev

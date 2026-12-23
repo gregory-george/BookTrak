@@ -1,6 +1,6 @@
 # CLAUDE.md — BookTrak
 
-Portable, single-folder, double-click-to-run book & audiobook manager for **Windows x64**. A **.NET 10 Blazor Server** backend (Kestrel on loopback) serves a browser UI; a WinForms tray icon shows it's running. Local-first: full functionality offline; Open Library / audnexus are **enrichment, not dependencies**.
+Portable, single-folder, double-click-to-run book & audiobook manager for **Windows x64**. A **.NET 11 Blazor Server** backend (Kestrel on loopback) serves a browser UI; a WinForms tray icon shows it's running. Local-first: full functionality offline; Open Library / audnexus are **enrichment, not dependencies**.
 
 > Full spec: [BookTrak-Requirements-and-Build-Plan.md](BookTrak-Requirements-and-Build-Plan.md). The **code is the source of truth for what exists**; the spec remains authoritative for *design intent and rationale*. **All design questions are settled — don't redesign settled decisions.**
 
@@ -8,7 +8,7 @@ Portable, single-folder, double-click-to-run book & audiobook manager for **Wind
 **Shipping — v1.0.2, fully implemented.** All build phases through packaging are done (see Build history). New work extends a shipped app: match existing patterns, don't reopen settled decisions, and don't pull in scope that isn't asked for.
 
 ## Stack
-- .NET 10, `net10.0-windows`, `OutputType=WinExe`, `UseWindowsForms=true`
+- .NET 11, `net11.0-windows`, `OutputType=WinExe`, `UseWindowsForms=true`
 - Blazor Server (Interactive Server) + Kestrel bound to `127.0.0.1` only
 - EF Core + **SQLite** (WAL mode), via `Microsoft.EntityFrameworkCore.Sqlite`; native provider bundled via `SQLitePCLRaw.bundle_e_sqlite3` (drives the single-file packaging gotcha below)
 - Self-contained single-file publish, `win-x64`

@@ -14,7 +14,7 @@ $ErrorActionPreference = "Stop"
 
 $root = $PSScriptRoot
 $project = Join-Path $root "src\BookTrak\BookTrak.csproj"
-$publishDir = Join-Path $root "src\BookTrak\bin\$Configuration\net10.0-windows\win-x64\publish"
+$publishDir = Join-Path $root "src\BookTrak\bin\$Configuration\net11.0-windows\win-x64\publish"
 
 Write-Host "Publishing BookTrak ($Configuration, win-x64, self-contained, single-file)..." -ForegroundColor Cyan
 
