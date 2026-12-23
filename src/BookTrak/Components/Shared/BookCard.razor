@@ -69,7 +69,7 @@
             return;
         }
 
-        var confirmed = await JS.InvokeAsync<bool>("confirm",
+        var confirmed = await JS.ConfirmAsync(
             $"Delete “{Book.Title}” and all of its editions? This can't be undone.");
         if (!confirmed)
         {

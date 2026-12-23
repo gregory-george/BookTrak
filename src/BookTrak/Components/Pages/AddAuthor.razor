@@ -167,7 +167,6 @@ else if (_results.Count > 0)
         }
 
         _addingManual = true;
-        StateHasChanged();
 
         var added = await LibraryWriteService.AddManualAuthorAsync(_manualName.Trim());
         Nav.NavigateTo($"authors/{added.AuthorId}");

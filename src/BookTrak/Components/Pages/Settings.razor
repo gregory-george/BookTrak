@@ -56,20 +56,17 @@
     {
         _backingUp = true;
         _backupMessage = null;
-        StateHasChanged();
 
         var created = await MaintenanceService.BackupNowAsync();
         _backupMessage = created ? "Backup created." : "No database exists yet — nothing to back up.";
 
         _backingUp = false;
-        StateHasChanged();
     }
 
     private async Task CleanUpCoversAsync()
     {
         _cleaningUp = true;
         _cleanupMessage = null;
-        StateHasChanged();
 
         var removed = await MaintenanceService.CleanUpCoversAsync();
         var downloaded = await MaintenanceService.DownloadMissingCoversAsync();
@@ -86,6 +83,5 @@
         _cleanupMessage = parts.Count > 0 ? string.Join(" ", parts) : "Covers are up to date.";
 
         _cleaningUp = false;
-        StateHasChanged();
     }
 }

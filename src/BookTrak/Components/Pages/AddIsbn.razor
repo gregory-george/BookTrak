@@ -98,7 +98,6 @@
             {
                 _notFound = true;
                 _resolving = false;
-                StateHasChanged();
                 return;
             }
 
@@ -108,7 +107,6 @@
         {
             _lookupError = "Couldn't reach Open Library — check your connection and try again.";
             _resolving = false;
-            StateHasChanged();
         }
     }
 
@@ -116,13 +114,22 @@
     {
         _scanError = null;
         _scanning = true;
-        StateHasChanged();
 
         // Let the video element render before JS tries to find it.
         await Task.Delay(50);
 
         _dotNetRef = DotNetObjectReference.Create(this);
-        var result = await JS.InvokeAsync<ScanStartResult>("bookTrakBarcodeScanner.start", "barcode-video", _dotNetRef);
+        ScanStartResult result;
+        try
+        {
+            result = await JS.InvokeAsync<ScanStartResult>("bookTrakBarcodeScanner.start", "barcode-video", _dotNetRef);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or OperationCanceledException)
+        {
+            _scanError = "The barcode scanner couldn't start. Try again, or type the ISBN instead.";
+            await StopScanAsync(); // the camera may already be on
+            return;
+        }
 
         if (!result.Ok)
         {
@@ -130,7 +137,6 @@
             _scanning = false;
             _dotNetRef?.Dispose();
             _dotNetRef = null;
-            StateHasChanged();
         }
     }
 
@@ -142,7 +148,7 @@
         }
 
         _scanning = false;
-        await JS.InvokeVoidAsync("bookTrakBarcodeScanner.stop");
+        try { await JS.InvokeVoidAsync("bookTrakBarcodeScanner.stop"); } catch { /* circuit may already be gone */ }
         _dotNetRef?.Dispose();
         _dotNetRef = null;
     }
@@ -154,6 +160,9 @@
         _isbn = value;
         await InvokeAsync(StateHasChanged);
         await ResolveAsync();
+
+        // Called from JS rather than an event handler, so nothing re-renders when the lookup ends.
+        StateHasChanged();
     }
 
     public async ValueTask DisposeAsync()

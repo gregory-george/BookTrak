@@ -62,7 +62,6 @@ else if (_finished)
         _running = true;
         _finished = false;
         _items.Clear();
-        StateHasChanged();
 
         var progress = new Progress<RefreshAllItem>(item =>
         {
@@ -74,6 +73,5 @@ else if (_finished)
 
         _running = false;
         _finished = true;
-        StateHasChanged();
     }
 }

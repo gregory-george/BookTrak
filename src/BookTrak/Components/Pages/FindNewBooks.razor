@@ -233,7 +233,6 @@ else if (_result is not null)
         _addedCount = 0;
         _addingAllTotal = toAdd.Count;
         var failures = 0;
-        StateHasChanged();
 
         foreach (var work in toAdd)
         {
@@ -248,11 +247,12 @@ else if (_result is not null)
             }
 
             _addedCount++;
+#pragma warning disable BL0012 // Needed: Blazor doesn't re-render between awaits, and this drives the live count.
             StateHasChanged();
+#pragma warning restore BL0012
         }
 
         _error = failures > 0 ? $"Added {toAdd.Count - failures} of {toAdd.Count} books — {failures} failed. Check your connection and try again for the rest." : null;
         _addingAll = false;
-        StateHasChanged();
     }
 }

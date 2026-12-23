@@ -612,7 +612,6 @@ else
     {
         _savingStatus = true;
         _statusMessage = null;
-        StateHasChanged();
 
         await LibraryWriteService.UpdateStatusAsync(
             BookId,
@@ -625,20 +624,17 @@ else
         await LoadAsync();
         _statusMessage = "Saved.";
         _savingStatus = false;
-        StateHasChanged();
     }
 
     private async Task SaveSeriesAsync()
     {
         _savingSeries = true;
         _seriesMessage = null;
-        StateHasChanged();
 
         await LibraryWriteService.SetBookSeriesAsync(BookId, _seriesName, _seriesPosition);
         await LoadAsync();
         _seriesMessage = "Saved.";
         _savingSeries = false;
-        StateHasChanged();
     }
 
     private async Task ToggleBookIgnoredAsync()
@@ -661,7 +657,7 @@ else
             return;
         }
 
-        var confirmed = await JS.InvokeAsync<bool>("confirm",
+        var confirmed = await JS.ConfirmAsync(
             $"Delete “{_result.Book.Title}” and all of its editions? This can't be undone.");
         if (!confirmed)
         {
@@ -705,7 +701,7 @@ else
         }
 
         var label = edition.Format + (edition.Publisher is not null ? $" — {edition.Publisher}" : "");
-        var confirmed = await JS.InvokeAsync<bool>("confirm",
+        var confirmed = await JS.ConfirmAsync(
             $"Delete the {label} edition? This can't be undone.");
         if (!confirmed)
         {
@@ -724,7 +720,7 @@ else
 
     private void ToggleAddMenu() => _addMenuOpen = !_addMenuOpen;
 
-    private void OpenAddPanel(AddPanel panel)
+    private async Task OpenAddPanel(AddPanel panel)
     {
         _addMenuOpen = false;
         _addPanel = panel;
@@ -742,7 +738,7 @@ else
                 TriggerPhysicalSearch();
                 break;
             case AddPanel.Audiobook:
-                _ = FindMatchingAudiobookAsync();
+                await FindMatchingAudiobookAsync();
                 break;
         }
     }
@@ -864,7 +860,6 @@ else
 
         _addingEdition = true;
         _addEditionMessage = null;
-        StateHasChanged();
 
         var result = await LibraryWriteService.AddAudiobookEditionByAsinAsync(BookId, _newEditionAsin.Trim());
         if (result.Success)
@@ -878,14 +873,12 @@ else
         }
 
         _addingEdition = false;
-        StateHasChanged();
     }
 
     private async Task AddManualEditionAsync()
     {
         _addingEdition = true;
         _addEditionMessage = null;
-        StateHasChanged();
 
         var result = await LibraryWriteService.AddManualEditionAsync(
             BookId,
@@ -911,7 +904,6 @@ else
         }
 
         _addingEdition = false;
-        StateHasChanged();
     }
 
     private async Task FindMatchingAudiobookAsync()
@@ -919,7 +911,6 @@ else
         _searchingAudiobooks = true;
         _audiobookMessage = null;
         _audiobookCandidates = null;
-        StateHasChanged();
 
         var result = await LibraryWriteService.SearchAudiobookCandidatesAsync(BookId);
         _audiobookCandidates = result.Candidates;
@@ -928,7 +919,6 @@ else
             : null;
 
         _searchingAudiobooks = false;
-        StateHasChanged();
     }
 
     private async Task AddAudiobookCandidateAsync(AudiobookCandidate candidate)
@@ -956,7 +946,6 @@ else
     {
         _refreshing = true;
         _refreshMessage = null;
-        StateHasChanged();
 
         var result = await LibraryWriteService.RefreshBookAsync(BookId);
         _refreshMessage = result.Success
@@ -969,7 +958,6 @@ else
         }
 
         _refreshing = false;
-        StateHasChanged();
     }
 
     private static string FormatPublishDate(string? publishDate)

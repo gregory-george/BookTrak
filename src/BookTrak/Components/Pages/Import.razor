@@ -82,7 +82,6 @@
         _flagged = [];
         _parseError = null;
         _imported = _skipped = _unresolved = _processed = 0;
-        StateHasChanged();
 
         string content;
         try
@@ -114,6 +113,5 @@
         _flagged = _result.Rows.Where(r => r.Outcome != ImportRowOutcome.Imported).ToList();
 
         _importing = false;
-        StateHasChanged();
     }
 }

@@ -4,7 +4,7 @@
 @using BookTrak.Services
 @inject ILibraryQueryService LibraryQueryService
 @inject IJSRuntime JS
-@implements IDisposable
+@implements IAsyncDisposable
 
 <PageTitle>Library — BookTrak</PageTitle>
 
@@ -135,7 +135,7 @@ else
     <p class="muted">@_totalBooks book@(_totalBooks == 1 ? "" : "s")</p>
 
     <div class="library-scroll" @ref="_scrollEl">
-        <Virtualize @ref="_virtualizeRef" Context="row" ItemsProvider="LoadRowsAsync">
+        <Virtualize @ref="_virtualizeRef" Context="row" ItemsProvider="LoadRowsAsync" ItemComparer="RowComparer">
             <div class="book-grid book-row" style="grid-template-columns: repeat(@_columns, @(CardWidthPx)px);">
                 @foreach (var book in row)
                 {
@@ -152,6 +152,10 @@ else
     // constant size and the number per row follows the window instead of stretching.
     private const int CardWidthPx = 150;
     private const int GapPx = 18; // 1.1rem ≈ 17.6px
+
+    // Rows are rebuilt on every load, so identify one by its first book, not by array reference.
+    private static readonly IEqualityComparer<LibraryBookSummary[]> RowComparer =
+        EqualityComparer<LibraryBookSummary[]>.Create((a, b) => a?[0].Id == b?[0].Id, row => row[0].Id);
 
     private int _columns = 6;
     private IReadOnlyList<LibraryBookSummary> _allBooks = [];
@@ -205,7 +209,17 @@ else
 
         _observedScrollElId = _scrollEl.Id;
         _dotNetRef ??= DotNetObjectReference.Create(this);
-        var columns = await JS.InvokeAsync<int>("bookTrakLibraryGrid.observe", _scrollEl, _dotNetRef, CardWidthPx, GapPx);
+
+        int columns;
+        try
+        {
+            columns = await JS.InvokeAsync<int>("bookTrakLibraryGrid.observe", _scrollEl, _dotNetRef, CardWidthPx, GapPx);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or OperationCanceledException)
+        {
+            return; // keep the current column count
+        }
+
         await OnColumnsChanged(columns);
     }
 
@@ -349,15 +363,13 @@ else
         _ => "Unrated",
     };
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         _debounceCts?.Cancel();
 
         if (_dotNetRef is not null)
         {
-            // Fire-and-forget: the circuit may already be tearing down, so ignore JS failures.
-            _ = JS.InvokeVoidAsync("bookTrakLibraryGrid.disconnect").AsTask().ContinueWith(
-                static _ => { }, TaskScheduler.Default);
+            try { await JS.InvokeVoidAsync("bookTrakLibraryGrid.disconnect"); } catch { /* circuit may already be gone */ }
             _dotNetRef.Dispose();
             _dotNetRef = null;
         }

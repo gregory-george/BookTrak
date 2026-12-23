@@ -338,7 +338,6 @@ else if (_audiobookHits is { Count: > 0 })
         _searchingAudiobooks = true;
         _audiobookError = null;
         _audiobookHits = null;
-        StateHasChanged();
 
         var result = await LibraryWriteService.SearchAudiobooksAsync(_searchText.Trim());
         _audiobookHits = result.Hits;
@@ -347,7 +346,6 @@ else if (_audiobookHits is { Count: > 0 })
             : null;
 
         _searchingAudiobooks = false;
-        StateHasChanged();
     }
 
     private async Task AddFromAudiobookAsync(AudiobookCandidate candidate)
@@ -376,7 +374,6 @@ else if (_audiobookHits is { Count: > 0 })
         }
 
         _addingManual = true;
-        StateHasChanged();
 
         var added = await LibraryWriteService.AddManualBookAsync(_manualTitle.Trim());
         Nav.NavigateTo($"books/{added.BookId}");

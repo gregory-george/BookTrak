@@ -145,7 +145,6 @@ else
     {
         _refreshing = true;
         _refreshMessage = null;
-        StateHasChanged();
 
         var result = await LibraryWriteService.RefreshAuthorAsync(AuthorId);
         _refreshMessage = result.Success ? "Updated." : result.Error;
@@ -156,7 +155,6 @@ else
         }
 
         _refreshing = false;
-        StateHasChanged();
     }
 
     private async Task OnIncludeIgnoredChanged(ChangeEventArgs e)
