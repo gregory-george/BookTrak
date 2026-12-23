@@ -14,8 +14,7 @@ internal static class Icons
     public const string Settings = "M4 6h8M20 6h-4M4 12h2M20 12H10M4 18h8M20 18h-4M14 4v4M8 10v4M14 16v4";
     public const string Moon = "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z";
     public const string Sun = "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4";
-    public const string MenuCollapse = "M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 3v18M16 9l-3 3 3 3";
-    public const string MenuExpand = "M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 3v18M14 9l3 3-3 3";
+    public const string Chevron = "M9 6l6 6-6 6";
     public const string Plus = "M12 5v14M5 12h14";
     public const string Close = "M6 6l12 12M18 6L6 18";
     public const string Check = "M5 12.5l4.5 4.5L19 7.5";

@@ -23,6 +23,7 @@
     --color-sidebar-hover: rgba(255, 255, 255, 0.16);
     --color-sidebar-active: #ffffff;
     --color-on-sidebar-active: var(--color-accent);
+    --color-toggle-ring: #6fa8ff;
     --status-want: #0b6bb8;
     --status-reading: #b04500;
     --status-read: #0c7350;
@@ -135,14 +136,50 @@ a:hover {
 .nav-brand {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 0.6rem;
+    overflow: hidden;
     font-family: var(--font-display);
     font-size: 1.3rem;
     font-weight: 700;
 }
 
-.nav-brand .nav-text {
-    padding-left: 0.6rem;
+/* The icon file has a transparent margin; pull it in so the icon lines up with the Add button. */
+.nav-brand img {
+    flex: none;
+    margin-left: -3px;
+}
+
+/* Sits on the menu's edge, level with the icon. */
+.nav-toggle {
+    position: absolute;
+    top: 1.5rem;
+    right: -16px;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 50%;
+    outline: 2px solid var(--color-toggle-ring);
+    outline-offset: 2px;
+    background: var(--color-sidebar);
+    color: rgba(255, 255, 255, 0.8);
+    cursor: pointer;
+}
+
+.nav-toggle:hover {
+    color: #fff;
+}
+
+.nav-toggle .icon {
+    transform: rotate(180deg);
+    transition: transform 0.18s ease;
+}
+
+.app-sidebar.collapsed .nav-toggle .icon {
+    transform: none;
 }
 
 .nav-add {
@@ -206,6 +243,7 @@ a:hover {
 
 .app-sidebar :focus-visible {
     outline-color: var(--color-highlight);
+    outline-width: 3px;
 }
 
 /* Labels stay readable to screen readers while the menu is collapsed. */
@@ -221,10 +259,6 @@ a:hover {
 .app-sidebar.collapsed .nav-link {
     justify-content: center;
     padding: 0;
-}
-
-.app-sidebar.collapsed .nav-toggle {
-    width: 100%;
 }
 
 /* Too short to pin the whole menu, so let it scroll with the page. */

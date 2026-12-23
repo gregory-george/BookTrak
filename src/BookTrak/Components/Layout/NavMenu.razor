@@ -3,12 +3,14 @@
 
 <aside class="app-sidebar @(_collapsed ? "collapsed" : null)">
     <div class="nav-brand">
+        <img src="apple-touch-icon.png" alt="" width="40" height="40" />
         <span class="nav-text">BookTrak</span>
-        <button type="button" class="nav-link nav-toggle" title="@ToggleLabel" aria-label="@ToggleLabel"
-                aria-expanded="@(_collapsed ? "false" : "true")" @onclick="ToggleCollapsed">
-            <SvgIcon Path="@(_collapsed ? Icons.MenuExpand : Icons.MenuCollapse)" Size="22" />
-        </button>
     </div>
+
+    <button type="button" class="nav-toggle" title="@ToggleLabel" aria-label="@ToggleLabel"
+            aria-expanded="@(_collapsed ? "false" : "true")" @onclick="ToggleCollapsed">
+        <SvgIcon Path="@Icons.Chevron" Size="18" />
+    </button>
 
     <DropdownMenu ButtonClass="nav-add" Title="Add to library">
         <Button>
