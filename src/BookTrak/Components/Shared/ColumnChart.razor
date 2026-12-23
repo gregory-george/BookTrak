@@ -1,0 +1,65 @@
+@* Vertical columns with the value above each one. Hover or focus shows the detail lines. *@
+@using System.Globalization
+@{
+    var max = Items.Count == 0 ? 0 : Items.Max(i => i.Value);
+    var anySelected = Items.Any(i => i.Selected);
+}
+<div class="column-chart" style="grid-template-columns:repeat(@Items.Count, minmax(0, 1fr))">
+    @foreach (var item in Items)
+    {
+        if (item.IsGap)
+        {
+            <div class="column column-gap" title="@item.Title">
+                <span class="column-plot">⋯</span>
+                <span class="column-label"></span>
+            </div>
+            continue;
+        }
+
+        var css = $"column {(anySelected && !item.Selected ? "column-dimmed" : "")}";
+        RenderFragment content =
+            @<text>
+                <span class="column-tooltip">
+                    @item.Title
+                    @foreach (var line in item.Details)
+                    {
+                        <br /><strong>@line.Value</strong>@($" {line.Label}")
+                    }
+                </span>
+                <span class="column-plot">
+                    <span class="column-value">@(item.Value > 0 ? item.ValueText : "")</span>
+                    <span class="column-bar" style="height:calc((100% - 1.5rem) * @(Ratio(item.Value, max)))"></span>
+                </span>
+                <span class="column-label">@item.Label</span>
+            </text>;
+
+        if (item.Href is not null)
+        {
+            <a class="@css" href="@item.Href" aria-current="@(item.Selected ? "true" : null)" aria-label="@AccessibleText(item)">@content</a>
+        }
+        else
+        {
+            <div class="@css" tabindex="0" role="img" aria-label="@AccessibleText(item)">@content</div>
+        }
+    }
+</div>
+
+@code {
+    public sealed record Detail(string Value, string Label);
+
+    /// <summary>Label sits under the column and Title heads its tooltip. A gap stands for a stretch
+    /// of the axis that was left out.</summary>
+    public sealed record Item(string Label, double Value, string ValueText, string Title, IReadOnlyList<Detail> Details, string? Href = null, bool Selected = false, bool IsGap = false)
+    {
+        public static Item Gap(string title) => new("", 0, "", title, [], IsGap: true);
+    }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Item> Items { get; set; } = [];
+
+    private static string AccessibleText(Item item) =>
+        $"{item.Title}: {string.Join(", ", item.Details.Select(d => $"{d.Value} {d.Label}"))}";
+
+    private static string Ratio(double value, double max) =>
+        (max <= 0 ? 0 : value / max).ToString("0.###", CultureInfo.InvariantCulture);
+}

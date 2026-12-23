@@ -1,213 +1,523 @@
 @page "/stats"
+@using BookTrak.Data.Entities
 @using BookTrak.Services
 @inject IStatsQueryService StatsQueryService
+@inject NavigationManager Navigation
 
 <PageTitle>Reading Stats — BookTrak</PageTitle>
 
 <div class="page-header">
     <h1>Reading Stats</h1>
+    @if (_stats is { ByMonth.Count: > 0 } or { Year: not null })
+    {
+        <div class="toolbar">
+            <select class="sort-select" aria-label="Period" value="@(_stats.Year?.ToString() ?? "")" @onchange="OnYearChanged">
+                <option value="">All time</option>
+                @foreach (var year in _stats.Years)
+                {
+                    <option value="@year">@year</option>
+                }
+            </select>
+        </div>
+    }
 </div>
 
 @if (_stats is null)
 {
     <p class="muted">Loading…</p>
 }
-else if (_stats.TotalBooksRead == 0)
+else if (_stats is { Year: null, Totals.Books: 0 })
 {
     <div class="empty-state"><p>Mark some books as Read to see stats here.</p></div>
 }
 else
 {
     var stats = _stats;
+    var totals = stats.Totals;
 
     <div class="stat-tiles">
-        <div class="stat-tile stat-tile-year"><span class="stat-tile-number">@stats.BooksReadThisYear.ToString("N0")</span>books read this year</div>
-        <div class="stat-tile stat-tile-total"><span class="stat-tile-number">@stats.TotalBooksRead.ToString("N0")</span>books read in total</div>
-        <div class="stat-tile stat-tile-pages"><span class="stat-tile-number">@stats.TotalPagesRead.ToString("N0")</span>pages read</div>
-        <div class="stat-tile stat-tile-hours"><span class="stat-tile-number">@stats.TotalHoursListened.ToString("N0")</span>hours listened</div>
+        <div class="stat-tile stat-tile-books">
+            <span class="stat-tile-number">@totals.Books.ToString("N0")</span>@Plural(totals.Books, "book") read
+            <span class="stat-tile-sub">@(stats.Year is null ? $"{stats.ByYear.First(y => y.Year == DateTime.Today.Year).Books:N0} so far this year" : Change(totals.Books, p => p.Books, "more", "fewer"))</span>
+        </div>
+        <div class="stat-tile stat-tile-hours">
+            <span class="stat-tile-number">@totals.Hours.ToString("N0")</span>hours listened
+            <span class="stat-tile-sub">@(stats.Year is null ? $"{totals.Hours / 24:N0} days of audio" : Change(totals.Hours, p => p.Hours, "more", "fewer"))</span>
+        </div>
+        <div class="stat-tile stat-tile-pages">
+            <span class="stat-tile-number">@totals.Pages.ToString("N0")</span>pages read
+            <span class="stat-tile-sub">@(stats.Year is null ? $"in {totals.BooksWithPages:N0} print and ebook {Plural(totals.BooksWithPages, "title")}" : Change(totals.Pages, p => p.Pages, "more", "fewer"))</span>
+        </div>
+        <div class="stat-tile stat-tile-rating">
+            <span class="stat-tile-number">@(totals.AverageRating?.ToString("0.0") ?? "—")</span>average rating
+            <span class="stat-tile-sub">@(stats.Year is null ? $"from {totals.RatedBooks:N0} rated {Plural(totals.RatedBooks, "book")}" : Change(totals.AverageRating, p => p.AverageRating, "higher", "lower", "0.0"))</span>
+        </div>
     </div>
 
-    <div class="stats-grid">
-        <div class="stat-card stat-card-wide">
-            <div class="trend-header">
-                <h2>Added and read, last 12 months</h2>
-                <div class="trend-legend"><span class="trend-legend-added">Added</span><span>Read</span></div>
+    @if (stats.ByMonth.Count > 0 || stats.Year is not null)
+    {
+        <h2 class="stats-heading">Over time</h2>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3>Books by year</h3>
+                <ColumnChart Items="@YearColumns(y => y.Books, "N0")" />
             </div>
-            @{ var maxMonthCount = Math.Max(1, stats.MonthlyTrend.Max(m => Math.Max(m.AddedCount, m.ReadCount))); }
-            <div class="trend-chart">
-                @foreach (var month in stats.MonthlyTrend)
+            <div class="stat-card">
+                <h3>Hours listened by year</h3>
+                <ColumnChart Items="@YearColumns(y => y.Hours, "N0")" />
+            </div>
+            <div class="stat-card stat-card-wide">
+                @if (stats.Year is { } selectedYear)
                 {
-                    var date = new DateTime(month.Year, month.Month, 1);
-                    <div class="trend-month" tabindex="0" role="img" aria-label="@($"{date:MMMM yyyy}: {month.AddedCount} added, {month.ReadCount} read")">
-                        <div class="trend-tooltip">
-                            @date.ToString("MMMM yyyy")<br /><strong>@month.AddedCount</strong> added<br /><strong>@month.ReadCount</strong> read
-                        </div>
-                        <div class="trend-bars">
-                            <div class="trend-bar trend-bar-added" style="height:@(month.AddedCount * 100 / maxMonthCount)%"></div>
-                            <div class="trend-bar" style="height:@(month.ReadCount * 100 / maxMonthCount)%"></div>
-                        </div>
-                        @date.ToString("MMM")
+                    <h3>Books by month in @selectedYear</h3>
+                    <ColumnChart Items="@MonthColumns(selectedYear)" />
+                }
+                else
+                {
+                    <h3>Books by month</h3>
+                    <div class="table-scroll">
+                        <table class="month-map">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Year</th>
+                                    @for (var month = 1; month <= 12; month++)
+                                    {
+                                        <th scope="col">@MonthName(month)</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{ var busiest = stats.ByMonth.Max(m => m.Books); }
+                                @foreach (var year in stats.ByMonth.GroupBy(m => m.Year).OrderByDescending(g => g.Key))
+                                {
+                                    var counts = year.ToDictionary(m => m.Month, m => m.Books);
+                                    <tr>
+                                        <th scope="row"><a href="@YearLink(year.Key)">@year.Key</a></th>
+                                        @for (var month = 1; month <= 12; month++)
+                                        {
+                                            var count = counts.GetValueOrDefault(month);
+                                            <td class="month-map-@((int)Math.Ceiling(count * 4.0 / busiest))" title="@($"{new DateTime(year.Key, month, 1):MMMM yyyy}: {count} {Plural(count, "book")}")">@(count > 0 ? count : "")</td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <details class="stats-table">
+                    <summary>Show every year as a table</summary>
+                    <div class="table-scroll">
+                        <table class="editions-table">
+                            <thead>
+                                <tr><th>Year</th><th>Books</th><th>Hours</th><th>Pages</th><th>Average rating</th><th>New authors</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var year in stats.ByYear.Where(y => y.Books > 0).Reverse())
+                                {
+                                    <tr>
+                                        <td><a href="@YearLink(year.Year)">@year.Year</a></td>
+                                        <td>@year.Books.ToString("N0")</td>
+                                        <td>@year.Hours.ToString("N0")</td>
+                                        <td>@year.Pages.ToString("N0")</td>
+                                        <td>@(year.AverageRating?.ToString("0.0") ?? "—")</td>
+                                        <td>@year.NewAuthors.ToString("N0")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </div>
+        </div>
+    }
+
+    @if (totals.Books == 0)
+    {
+        <div class="empty-state"><p>No books finished in @stats.Year yet.</p></div>
+    }
+    else
+    {
+        <div class="stats-grid">
+            @if (stats.Pace.BusiestMonth is { } busiestMonth)
+            {
+                <div class="stat-card">
+                    <h3>Pace</h3>
+                    <dl class="stat-facts">
+                        <div><dt>Books a month</dt><dd>@stats.Pace.BooksPerMonth.ToString("0.0")</dd></div>
+                        @if (totals.Hours > 0)
+                        {
+                            <div><dt>Listening a day</dt><dd>@FormatMinutes((int)Math.Round(stats.Pace.HoursPerDay * 60))</dd></div>
+                        }
+                        <div><dt>Busiest month</dt><dd>@busiestMonth.Books @Plural(busiestMonth.Books, "book") <span class="muted">in @(new DateTime(busiestMonth.Year, busiestMonth.Month, 1).ToString("MMMM yyyy"))</span></dd></div>
+                        @if (stats.Pace.LongestStreak is { Months: > 1 } streak)
+                        {
+                            <div><dt>Longest streak</dt><dd>@streak.Months months <span class="muted">@streak.FirstMonth.ToString("MMM yyyy") – @streak.LastMonth.ToString("MMM yyyy")</span></dd></div>
+                        }
+                        @if (stats.Year is null && stats.Pace.CurrentStreakMonths > 0)
+                        {
+                            <div><dt>Current streak</dt><dd>@stats.Pace.CurrentStreakMonths @Plural(stats.Pace.CurrentStreakMonths, "month")</dd></div>
+                        }
+                        @if (stats.Pace.MedianDaysToFinish is { } days)
+                        {
+                            <div><dt>Typical time to finish</dt><dd>@(days < 1 ? "Same day" : $"{days:0.#} {(days == 1 ? "day" : "days")}") <span class="muted">from @stats.Pace.BooksWithBothDates @Plural(stats.Pace.BooksWithBothDates, "book") with a start date</span></dd></div>
+                        }
+                    </dl>
+                    <p class="stat-note">
+                        A streak is months in a row with a finished book.
+                        @if (stats.Year is null)
+                        {
+                            <text>Averages cover the years you finished something.</text>
+                        }
+                    </p>
+                </div>
+            }
+
+            @if (stats.Records.LongestListen is not null || stats.Records.LongestRead is not null)
+            {
+                <div class="stat-card">
+                    <h3>Longest and shortest</h3>
+                    <dl class="stat-facts">
+                        @foreach (var (label, book, isAudio) in Records(stats.Records))
+                        {
+                            <div><dt>@label</dt><dd><a href="@($"books/{book.BookId}")">@book.Title</a> <span class="muted">@(isAudio ? FormatMinutes(book.Value) : $"{book.Value:N0} pages")</span></dd></div>
+                        }
+                    </dl>
+                </div>
+            }
+        </div>
+
+        @if (stats.Authors.Total > 0 || stats.Narrators.Total > 0)
+        {
+            <h2 class="stats-heading">Authors and narrators</h2>
+            <div class="stats-grid">
+                @if (stats.Authors.Total > 0)
+                {
+                    <div class="stat-card">
+                        <h3>Most-read authors</h3>
+                        <BarList Items="@RankedBars(stats.Authors)" />
+                        <p class="stat-note">@stats.Authors.Total.ToString("N0") @Plural(stats.Authors.Total, "author") in all</p>
+                    </div>
+                }
+                @if (stats.Narrators.Total > 0)
+                {
+                    <div class="stat-card">
+                        <h3>Most-heard narrators</h3>
+                        <BarList Items="@RankedBars(stats.Narrators)" />
+                        <p class="stat-note">@stats.Narrators.Total.ToString("N0") @Plural(stats.Narrators.Total, "narrator") in all</p>
+                    </div>
+                }
+                @if (stats.TopRatedAuthors.Count > 0)
+                {
+                    <div class="stat-card">
+                        <h3>Highest-rated authors</h3>
+                        <table class="stat-table">
+                            <tbody>
+                                @foreach (var author in stats.TopRatedAuthors)
+                                {
+                                    <tr>
+                                        <td><a href="@($"authors/{author.AuthorId}")">@author.Name</a></td>
+                                        <td class="stat-table-number"><StarRating Value="author.AverageRating" /> @author.AverageRating.ToString("0.00")</td>
+                                        <td class="stat-table-number muted">@author.RatedBookCount books</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <p class="stat-note">Your average, for authors with at least @ReadingStats.MinRatedBooksPerAuthor rated books</p>
+                    </div>
+                }
+                @if (stats.ByYear.Any(y => y.NewAuthors > 0))
+                {
+                    <div class="stat-card">
+                        <h3>New authors by year</h3>
+                        <ColumnChart Items="@YearColumns(y => y.NewAuthors, "N0")" />
+                        @if (stats.NewAuthors.Count > 0)
+                        {
+                            <p class="stat-names">
+                                <span class="muted">New in @stats.Year:</span>
+                                @foreach (var author in stats.NewAuthors)
+                                {
+                                    <a href="@($"authors/{author.AuthorId}")">@author.Name</a>
+                                }
+                            </p>
+                        }
+                        <p class="stat-note">Authors by the year you first finished one of their books</p>
                     </div>
                 }
             </div>
-            <details class="trend-table">
-                <summary>Show as a table</summary>
-                <table class="editions-table">
-                    <thead>
-                        <tr><th>Month</th><th>Added</th><th>Read</th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var month in stats.MonthlyTrend)
-                        {
-                            <tr>
-                                <td>@(new DateTime(month.Year, month.Month, 1).ToString("MMM yyyy"))</td>
-                                <td>@month.AddedCount</td>
-                                <td>@month.ReadCount</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </details>
-        </div>
+        }
 
-        <div class="stat-card">
-            <h2>Most-read author</h2>
-            @if (stats.MostReadAuthor is { } author)
+        <h2 class="stats-heading">What you read</h2>
+        <div class="stats-grid">
+            @if (stats.ListenLength is { } listens)
             {
-                <div class="stat-highlight"><a href="@($"authors/{author.AuthorId}")">@author.Name</a></div>
-                <div class="stat-number-sub">@author.ReadCount book@(author.ReadCount == 1 ? "" : "s") read</div>
-            }
-            else
-            {
-                <p class="muted">—</p>
-            }
-        </div>
-        <div class="stat-card">
-            <h2>Most-read narrator</h2>
-            @if (stats.MostReadNarrator is { } narrator)
-            {
-                <div class="stat-highlight">@narrator.Name</div>
-                <div class="stat-number-sub">@narrator.ReadCount audiobook@(narrator.ReadCount == 1 ? "" : "s") read</div>
-            }
-            else
-            {
-                <p class="muted">—</p>
-            }
-        </div>
-        <div class="stat-card">
-            <h2>Longest read</h2>
-            @if (stats.LongestByPages is { } longest)
-            {
-                <div class="stat-highlight"><a href="@($"books/{longest.BookId}")">@longest.Title</a></div>
-                <div class="stat-number-sub">@longest.Value.ToString("N0") pages</div>
-            }
-            else
-            {
-                <p class="muted">—</p>
-            }
-        </div>
-        <div class="stat-card">
-            <h2>Shortest read</h2>
-            @if (stats.ShortestByPages is { } shortest)
-            {
-                <div class="stat-highlight"><a href="@($"books/{shortest.BookId}")">@shortest.Title</a></div>
-                <div class="stat-number-sub">@shortest.Value.ToString("N0") pages</div>
-            }
-            else
-            {
-                <p class="muted">—</p>
-            }
-        </div>
-        <div class="stat-card">
-            <h2>Longest listen</h2>
-            @if (stats.LongestByDurationMinutes is { } longestAudio)
-            {
-                <div class="stat-highlight"><a href="@($"books/{longestAudio.BookId}")">@longestAudio.Title</a></div>
-                <div class="stat-number-sub">@FormatMinutes(longestAudio.Value)</div>
-            }
-            else
-            {
-                <p class="muted">—</p>
-            }
-        </div>
-        <div class="stat-card">
-            <h2>Shortest listen</h2>
-            @if (stats.ShortestByDurationMinutes is { } shortestAudio)
-            {
-                <div class="stat-highlight"><a href="@($"books/{shortestAudio.BookId}")">@shortestAudio.Title</a></div>
-                <div class="stat-number-sub">@FormatMinutes(shortestAudio.Value)</div>
-            }
-            else
-            {
-                <p class="muted">—</p>
-            }
-        </div>
-    </div>
-
-    <div class="stats-grid stats-breakdowns">
-        <div class="stat-card">
-            <h2>Rating distribution</h2>
-            @{ var maxRatingCount = Math.Max(1, stats.RatingDistribution.Max(r => r.Count)); }
-            @foreach (var bucket in stats.RatingDistribution)
-            {
-                <div class="bar-row">
-                    <span class="bar-row-label">@bucket.Rating.ToString("0.0")★</span>
-                    <span class="bar-track"><span class="bar-fill" style="width:@(bucket.Count * 100 / maxRatingCount)%"></span></span>
-                    <span class="bar-row-count">@bucket.Count</span>
+                <div class="stat-card">
+                    <h3>Audiobook length</h3>
+                    <BarList Items="@LengthBars(listens)" />
+                    <p class="stat-note">@FormatMinutes((int)Math.Round(listens.Average * 60)) on average</p>
                 </div>
             }
-        </div>
-
-        <div class="stat-card">
-            <h2>Format breakdown</h2>
-            @{ var maxFormatCount = stats.FormatBreakdown.Count > 0 ? Math.Max(1, stats.FormatBreakdown.Max(f => f.Count)) : 1; }
-            @foreach (var format in stats.FormatBreakdown)
+            @if (stats.PageLength is { } pages)
             {
-                <div class="bar-row">
-                    <span class="bar-row-label">@format.Format</span>
-                    <span class="bar-track"><span class="bar-fill" style="width:@(format.Count * 100 / maxFormatCount)%"></span></span>
-                    <span class="bar-row-count">@format.Count</span>
+                <div class="stat-card">
+                    <h3>Page count</h3>
+                    <BarList Items="@LengthBars(pages)" />
+                    <p class="stat-note">@pages.Average.ToString("N0") pages on average</p>
                 </div>
             }
-        </div>
-
-        <div class="stat-card">
-            <h2>Avg rating by author</h2>
-            @foreach (var a in stats.TopRatedAuthors)
+            @if (stats.Publishers.Total > 0)
             {
-                <div class="bar-row">
-                    <span class="bar-row-label"><a href="@($"authors/{a.AuthorId}")">@a.Name</a></span>
-                    <span class="bar-track"><span class="bar-fill" style="width:@(a.AverageRating * 100 / 5)%"></span></span>
-                    <span class="bar-row-count">@a.AverageRating.ToString("0.0")</span>
+                <div class="stat-card">
+                    <h3>Most-read publishers</h3>
+                    <BarList Items="@stats.Publishers.Top.Select(p => new BarList.Item(p.Name, p.Books, p.Books.ToString("N0"))).ToList()" />
+                    <p class="stat-note">@stats.Publishers.Total.ToString("N0") @Plural(stats.Publishers.Total, "publisher") in all</p>
                 </div>
             }
+            <div class="stat-card">
+                @if (stats.FormatBreakdown.Count > 0)
+                {
+                    <h3>Format</h3>
+                    <BarList Max="@totals.Books" Items="@stats.FormatBreakdown.Select(f => new BarList.Item(f.Format.ToString(), f.Count, f.Count.ToString("N0"), Detail: Percent(f.Count, totals.Books))).ToList()" />
+                }
+                <h3>In a series</h3>
+                <BarList Max="@totals.Books" Items="@SeriesBars(stats)" />
+            </div>
         </div>
 
-        <div class="stat-card">
-            <h2>Avg rating by genre</h2>
-            @foreach (var g in stats.TopRatedGenres)
-            {
-                <div class="bar-row">
-                    <span class="bar-row-label">@g.Name</span>
-                    <span class="bar-track"><span class="bar-fill" style="width:@(g.AverageRating * 100 / 5)%"></span></span>
-                    <span class="bar-row-count">@g.AverageRating.ToString("0.0")</span>
+        @if (totals.RatedBooks > 0)
+        {
+            <h2 class="stats-heading">Ratings</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Rating distribution</h3>
+                    <BarList Items="@stats.RatingDistribution.Select(r => new BarList.Item($"{r.Rating:0.0} ★", r.Count, r.Count.ToString("N0"))).ToList()" />
                 </div>
+                @if (stats.OpenLibrary is { } comparison)
+                {
+                    <div class="stat-card">
+                        <h3>You and Open Library readers</h3>
+                        <p>
+                            You average <strong>@comparison.MyAverage.ToString("0.0")</strong> and they average <strong>@comparison.OpenLibraryAverage.ToString("0.0")</strong>
+                            on the same @comparison.Books @Plural(comparison.Books, "book").
+                        </p>
+                        <table class="stat-table">
+                            <thead>
+                                <tr><th></th><th class="stat-table-number">You</th><th class="stat-table-number">Readers</th></tr>
+                            </thead>
+                            @foreach (var (label, gaps) in new[] { ("You liked more", comparison.Higher), ("You liked less", comparison.Lower) })
+                            {
+                                if (gaps.Count == 0)
+                                {
+                                    continue;
+                                }
+
+                                <tbody>
+                                    <tr><th colspan="3" scope="rowgroup">@label</th></tr>
+                                    @foreach (var gap in gaps)
+                                    {
+                                        <tr>
+                                            <td><a href="@($"books/{gap.BookId}")">@gap.Title</a></td>
+                                            <td class="stat-table-number">@gap.MyRating.ToString("0.0")</td>
+                                            <td class="stat-table-number">@gap.OpenLibraryRating.ToString("0.0")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            }
+                        </table>
+                        <p class="stat-note">Books with at least @ReadingStats.MinOpenLibraryRatings Open Library ratings</p>
+                    </div>
+                }
+                @if (stats.TopRatedGenres.Count > 0)
+                {
+                    <div class="stat-card">
+                        <h3>Average rating by genre</h3>
+                        <BarList Max="5" Items="@stats.TopRatedGenres.Select(g => new BarList.Item(g.Name, g.AverageRating, g.AverageRating.ToString("0.0"))).ToList()" />
+                    </div>
+                }
+            </div>
+        }
+    }
+
+    var library = stats.Library;
+    <h2 class="stats-heading">Your library today</h2>
+    <div class="stats-grid stats-grid-narrow">
+        <div class="stat-card">
+            <h3>Want to read</h3>
+            <div class="stat-highlight">@library.WantToRead.ToString("N0") @Plural(library.WantToRead, "book")</div>
+            @if (library.WantToRead > 0 && library.FinishedInLastYear > 0)
+            {
+                <p>@TimeToClear(library) at your pace over the last 12 months (@library.FinishedInLastYear @Plural(library.FinishedInLastYear, "book") finished).</p>
+            }
+            @if (library.Reading > 0)
+            {
+                <p class="stat-note">You're reading @library.Reading @Plural(library.Reading, "book") now.</p>
             }
         </div>
+        @if (library.SeriesInProgress.Count > 0 || library.FinishedSeries > 0)
+        {
+            <div class="stat-card">
+                <h3>Series you're partway through</h3>
+                <BarList Max="1" Items="@library.SeriesInProgress.Select(s => new BarList.Item(s.Name, (double)s.ReadVolumes / s.TotalVolumes, $"{s.ReadVolumes} of {s.TotalVolumes}", $"series/{s.SeriesId}")).ToList()" />
+                <p class="stat-note">
+                    Out of the volumes in your library.
+                    @if (library.FinishedSeries > 0)
+                    {
+                        <text>You've read every volume you have of @library.FinishedSeries other series.</text>
+                    }
+                </p>
+            </div>
+        }
+        @if (library.ReadWithoutFinishDate > 0 || library.ReadWithoutRating > 0)
+        {
+            <div class="stat-card">
+                <h3>Missing details</h3>
+                <dl class="stat-facts">
+                    @if (library.ReadWithoutFinishDate > 0)
+                    {
+                        <div><dt>No finish date</dt><dd>@library.ReadWithoutFinishDate read @Plural(library.ReadWithoutFinishDate, "book") <span class="muted">counted in All time only</span></dd></div>
+                    }
+                    @if (library.ReadWithoutRating > 0)
+                    {
+                        <div><dt>No rating</dt><dd>@library.ReadWithoutRating read @Plural(library.ReadWithoutRating, "book")</dd></div>
+                    }
+                </dl>
+                <p class="stat-note"><a href="reading-log">Fill them in from the Reading Log</a></p>
+            </div>
+        }
     </div>
 }
 
 @code {
     private ReadingStats? _stats;
 
-    protected override async Task OnInitializedAsync()
+    /// <summary>Kept in the address so that Back returns to the same year. A string, because an
+    /// unreadable number in an int parameter throws.</summary>
+    [SupplyParameterFromQuery(Name = "year")]
+    private string? YearParameter { get; set; }
+
+    protected override async Task OnParametersSetAsync()
     {
-        _stats = await StatsQueryService.GetStatsAsync();
+        var requested = YearParameter;
+        var stats = await StatsQueryService.GetStatsAsync(DateTime.Today, int.TryParse(requested, out var year) ? year : null);
+        if (requested == YearParameter)
+        {
+            _stats = stats;
+        }
     }
 
-    private static string FormatMinutes(int minutes)
+    private void OnYearChanged(ChangeEventArgs e) =>
+        Navigation.NavigateTo(int.TryParse(e.Value?.ToString(), out var year) ? YearLink(year) : "stats");
+
+    private static string YearLink(int year) => $"stats?year={year}";
+
+    private static string Plural(int count, string noun) => count == 1 ? noun : noun + "s";
+
+    private static string MonthName(int month) => new DateTime(2000, month, 1).ToString("MMM");
+
+    private static string Percent(int part, int whole) => whole == 0 ? "" : $"{100.0 * part / whole:0}%";
+
+    private static string FormatMinutes(int minutes) =>
+        minutes >= 60 ? $"{minutes / 60}h {minutes % 60}m" : $"{minutes}m";
+
+    /// <summary>How the selected year compares with the one before, e.g. "9 fewer than 2024".</summary>
+    private string Change(double? current, Func<PeriodTotals, double?> select, string more, string less, string format = "N0")
     {
-        var span = TimeSpan.FromMinutes(minutes);
-        return span.Hours > 0 ? $"{span.Hours}h {span.Minutes}m" : $"{span.Minutes}m";
+        if (_stats?.PreviousTotals is not { } previousTotals || current is not { } now || select(previousTotals) is not { } before)
+        {
+            return "";
+        }
+
+        var than = _stats.Year == DateTime.Today.Year ? "this time last year" : $"{_stats.Year - 1}";
+        var difference = Math.Abs(now - before).ToString(format);
+        return difference == 0.ToString(format) ? $"same as {than}" : $"{difference} {(now > before ? more : less)} than {than}";
+    }
+
+    /// <summary>One column per year. Three or more empty years in a row collapse into a gap.</summary>
+    private List<ColumnChart.Item> YearColumns(Func<YearStats, double> select, string format)
+    {
+        var items = new List<ColumnChart.Item>();
+        var years = _stats!.ByYear;
+        for (var i = 0; i < years.Count; i++)
+        {
+            var empty = years.Skip(i).TakeWhile(y => y.Books == 0).Count();
+            if (empty >= 3)
+            {
+                items.Add(ColumnChart.Item.Gap($"Nothing finished from {years[i].Year} to {years[i + empty - 1].Year}"));
+                i += empty - 1;
+                continue;
+            }
+
+            var year = years[i];
+            items.Add(new ColumnChart.Item(
+                $"’{year.Year % 100:00}",
+                select(year),
+                select(year).ToString(format),
+                year.Year.ToString(),
+                [
+                    new(year.Books.ToString("N0"), Plural(year.Books, "book")),
+                    new(year.Hours.ToString("N0"), "hours"),
+                    new(year.NewAuthors.ToString("N0"), Plural(year.NewAuthors, "new author")),
+                ],
+                YearLink(year.Year),
+                year.Year == _stats.Year));
+        }
+
+        return items;
+    }
+
+    private List<ColumnChart.Item> MonthColumns(int year)
+    {
+        var counts = _stats!.ByMonth.ToDictionary(m => m.Month, m => m.Books);
+        return Enumerable.Range(1, 12)
+            .Select(month => (Month: month, Books: counts.GetValueOrDefault(month)))
+            .Select(m => new ColumnChart.Item(
+                MonthName(m.Month),
+                m.Books,
+                m.Books.ToString("N0"),
+                new DateTime(year, m.Month, 1).ToString("MMMM yyyy"),
+                [new(m.Books.ToString("N0"), Plural(m.Books, "book"))]))
+            .ToList();
+    }
+
+    private static List<BarList.Item> RankedBars(Ranking ranking) => ranking.Top
+        .Select(n => new BarList.Item(
+            n.Name,
+            n.Books,
+            n.Books.ToString("N0"),
+            n.AuthorId is { } id ? $"authors/{id}" : null,
+            n.Hours > 0 ? $"{n.Hours:N0} h" : ""))
+        .ToList();
+
+    private static List<BarList.Item> LengthBars(LengthStats lengths) => lengths.Buckets
+        .Select(b => new BarList.Item(b.Label, b.Count, b.Count.ToString("N0"), Detail: Percent(b.Count, lengths.Books)))
+        .ToList();
+
+    private static List<BarList.Item> SeriesBars(ReadingStats stats)
+    {
+        var standalone = stats.Totals.Books - stats.BooksInSeries;
+        return
+        [
+            new("Part of a series", stats.BooksInSeries, stats.BooksInSeries.ToString("N0"), Detail: Percent(stats.BooksInSeries, stats.Totals.Books)),
+            new("Standalone", standalone, standalone.ToString("N0"), Detail: Percent(standalone, stats.Totals.Books)),
+        ];
+    }
+
+    private static IEnumerable<(string Label, BookExtreme Book, bool IsAudio)> Records(ReadingRecords records)
+    {
+        (string, BookExtreme?, bool)[] all =
+        [
+            ("Longest listen", records.LongestListen, true),
+            ("Shortest listen", records.ShortestListen, true),
+            ("Longest read", records.LongestRead, false),
+            ("Shortest read", records.ShortestRead, false),
+        ];
+        return all.Where(r => r.Item2 is not null).Select(r => (r.Item1, r.Item2!, r.Item3));
+    }
+
+    private static string TimeToClear(LibraryNow library)
+    {
+        var months = 12.0 * library.WantToRead / library.FinishedInLastYear;
+        return months < 18
+            ? $"About {Math.Max(1, Math.Round(months)):0} {Plural((int)Math.Max(1, Math.Round(months)), "month")}"
+            : $"About {months / 12:0.0} years";
     }
 }

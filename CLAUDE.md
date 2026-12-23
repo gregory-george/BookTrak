@@ -15,7 +15,7 @@ dotnet run --project src/BookTrak
 dotnet ef migrations add <Name> --project src/BookTrak
 ```
 
-- **Test coverage:** parsing, normalization, audiobook matching, shutdown, backups, re-importing a CSV and client timeouts. Check any other database, service or UI change in the running app. Tests that need a database use `TestDatabase`.
+- **Test coverage:** parsing, normalization, audiobook matching, shutdown, backups, re-importing a CSV, client timeouts and the stats calculations. Check any other database, service or UI change in the running app. Tests that need a database use `TestDatabase`.
 - **Dev runs:** data goes to `src/BookTrak/bin/Debug/net11.0-windows/`, separate from the live library. `dotnet run` exits silently if another BookTrak is open anywhere on the machine. The app opens the default browser and quits 5 seconds after its last tab closes.
 - **Deploying:** `publish.ps1` without `-Destination` overwrites the live app on the network share. Run it that way only when asked; for a test build, pass a local folder. It ends with `pause`, so a non-interactive run reports an error even after a successful copy.
 - **Live data:** the deploy folder also holds the database, covers and backups. The script may mirror `wwwroot/`, but everywhere else it must only add or overwrite files.
@@ -29,7 +29,7 @@ dotnet ef migrations add <Name> --project src/BookTrak
 - **Ratings:** `double`, never `decimal`, which EF stores as text in SQLite and sorts wrongly. `MyRating` runs from 0.5 to 5.0 in half stars.
 - **Strings, not numbers or dates:** OL dates are free text ("circa 1800"), and `SeriesPosition` can be "3.5".
 - **`IsIgnored`:** separate from `Status`, on both `Book` and `Edition`. The UI can ignore a book, but an edition can only be deleted. Older data can still hold ignored editions, so keep honoring the flag. A preferred edition must never be an ignored one.
-- **Genres:** unfinished. The tables, Library filter and Stats section exist, but nothing assigns a genre yet. Keep them, and don't assume they hold data. `Book.Subjects` is raw OL tags, not genres.
+- **Genres:** unfinished. The tables, Library filter and Stats card (hidden while empty) exist, but nothing assigns a genre yet. Keep them, and don't assume they hold data. `Book.Subjects` is raw OL tags, not genres.
 - **Preferences:** stored in `config.json` through `AppConfig`. The `Settings` table is unused.
 
 ## Database rules

@@ -1,0 +1,40 @@
+@* Horizontal bars, one per row: a label, its bar, the value, and an optional second figure. *@
+@using System.Globalization
+@{ var max = Max ?? (Items.Count == 0 ? 0 : Items.Max(i => i.Value)); }
+<div class="bar-list @(Items.Any(i => i.Detail is not null) ? "bar-list-detail" : "")">
+    @foreach (var item in Items)
+    {
+        <div class="bar-row">
+            <span class="bar-row-label" title="@item.Label">
+                @if (item.Href is not null)
+                {
+                    <a href="@item.Href">@item.Label</a>
+                }
+                else
+                {
+                    @item.Label
+                }
+            </span>
+            <span class="bar-track"><span class="bar-fill" style="width:@(Percent(item.Value, max))%"></span></span>
+            <span class="bar-row-count">@item.ValueText</span>
+            @if (item.Detail is not null)
+            {
+                <span class="bar-row-count muted">@item.Detail</span>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    public sealed record Item(string Label, double Value, string ValueText, string? Href = null, string? Detail = null);
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Item> Items { get; set; } = [];
+
+    /// <summary>The value of a full bar. Defaults to the largest one in the list.</summary>
+    [Parameter]
+    public double? Max { get; set; }
+
+    private static string Percent(double value, double max) =>
+        (max <= 0 ? 0 : value / max * 100).ToString("0.#", CultureInfo.InvariantCulture);
+}

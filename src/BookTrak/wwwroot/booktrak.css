@@ -17,7 +17,6 @@
     --color-focus: #d98200;
     --color-star: #e09600;
     --color-star-empty: #d3cfe0;
-    --color-chart-added: #c47a10;
     --color-chart-read: #4b3bea;
     --color-sidebar: var(--color-accent);
     --color-sidebar-hover: rgba(255, 255, 255, 0.16);
@@ -1349,22 +1348,29 @@ input[type="file"]::file-selector-button {
 
 /* -- Stats dashboard -- */
 
+.stats-heading {
+    margin: 2rem 0 1rem;
+    font-size: 1.35rem;
+}
+
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
     gap: 1rem;
 }
 
-.stats-breakdowns {
-    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+.stats-grid + .stats-grid {
     margin-top: 1rem;
+}
+
+.stats-grid-narrow {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
 }
 
 .stat-tiles {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 1rem;
-    margin-bottom: 1rem;
 }
 
 .stat-tile {
@@ -1381,10 +1387,16 @@ input[type="file"]::file-selector-button {
     line-height: 1.05;
 }
 
-.stat-tile-year { background: #4b3bea; }
-.stat-tile-total { background: var(--color-highlight); color: var(--color-on-highlight); }
-.stat-tile-pages { background: #0c7350; }
+.stat-tile-sub {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.88rem;
+}
+
+.stat-tile-books { background: #4b3bea; }
 .stat-tile-hours { background: #b04500; }
+.stat-tile-pages { background: #0c7350; }
+.stat-tile-rating { background: var(--color-highlight); color: var(--color-on-highlight); }
 
 .stat-card {
     background: var(--color-surface);
@@ -1393,9 +1405,13 @@ input[type="file"]::file-selector-button {
     min-width: 0;
 }
 
-.stat-card h2 {
+.stat-card h3 {
     margin: 0 0 0.75rem;
     font-size: 1.05rem;
+}
+
+.bar-list + h3 {
+    margin-top: 1.5rem;
 }
 
 .stat-card-wide {
@@ -1409,19 +1425,108 @@ input[type="file"]::file-selector-button {
     line-height: 1.2;
 }
 
-.stat-number-sub {
+.stat-note {
+    margin: 0.75rem 0 0;
     color: var(--color-text-muted);
-    font-size: 0.9rem;
-    margin-top: 0.3rem;
+    font-size: 0.88rem;
 }
 
-.bar-row {
+.stat-names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.9rem;
+    margin: 0.75rem 0 0;
+    font-size: 0.92rem;
+}
+
+.stat-facts {
+    margin: 0;
+}
+
+.stat-facts > div {
     display: grid;
-    grid-template-columns: 9rem 1fr 2.5rem;
+    grid-template-columns: 10rem 1fr;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.stat-facts > div:last-child {
+    border-bottom: none;
+}
+
+.stat-facts dt {
+    color: var(--color-text-muted);
+}
+
+.stat-facts dd {
+    margin: 0;
+    font-weight: 600;
+}
+
+.stat-facts dd .muted {
+    font-size: 0.88rem;
+    font-weight: 400;
+}
+
+.stat-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+}
+
+.stat-table th,
+.stat-table td {
+    padding: 0.35rem 0;
+    text-align: left;
+}
+
+.stat-table th {
+    color: var(--color-text-muted);
+    font-weight: 600;
+}
+
+.stat-table tbody + tbody th {
+    padding-top: 0.9rem;
+}
+
+.stat-table .stat-table-number {
+    width: 1%;
+    padding-left: 1.25rem;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.stats-table {
+    margin-top: 1rem;
+}
+
+.stats-table summary {
+    width: max-content;
+    color: var(--color-link);
+    cursor: pointer;
+}
+
+.table-scroll {
+    overflow-x: auto;
+}
+
+/* Horizontal bars. The rows share the list's columns, so the bars line up. */
+.bar-list {
+    display: grid;
+    grid-template-columns: fit-content(11rem) minmax(3rem, 1fr) auto;
     align-items: center;
     gap: 0.6rem;
     font-size: 0.9rem;
-    margin: 0.35rem 0;
+}
+
+.bar-list-detail {
+    grid-template-columns: fit-content(11rem) minmax(3rem, 1fr) auto auto;
+}
+
+.bar-row {
+    display: contents;
 }
 
 .bar-row-label {
@@ -1447,81 +1552,69 @@ input[type="file"]::file-selector-button {
 
 .bar-row-count {
     text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
-.trend-header {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-}
-
-.trend-header h2 {
-    margin: 0;
-}
-
-.trend-legend {
-    display: flex;
-    gap: 1rem;
-    font-size: 0.9rem;
-}
-
-.trend-legend span::before {
-    content: "";
-    display: inline-block;
-    width: 0.75rem;
-    height: 0.75rem;
-    margin-right: 0.4rem;
-    border-radius: 4px;
-    background: var(--color-chart-read);
-}
-
-.trend-legend .trend-legend-added::before {
-    background: var(--color-chart-added);
-}
-
-.trend-chart {
+/* Vertical columns */
+.column-chart {
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
 }
 
-.trend-month {
+.column {
     position: relative;
-    padding-top: 0.5rem;
     border-radius: 8px;
-    text-align: center;
-    font-size: 0.84rem;
     color: var(--color-text-muted);
+    font-size: 0.84rem;
+    text-align: center;
 }
 
-.trend-month:hover,
-.trend-month:focus-visible {
+a.column:hover {
+    text-decoration: none;
+}
+
+.column:not(.column-gap):hover,
+.column:focus-visible {
     background: var(--color-accent-soft);
 }
 
-.trend-bars {
+.column-plot {
     display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    gap: 2px;
-    height: 180px;
-    margin-bottom: 0.4rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 170px;
     border-bottom: 1px solid var(--color-border);
 }
 
-.trend-bar {
-    width: 36%;
-    max-width: 22px;
+.column-value {
+    color: var(--color-text);
+    line-height: 1.5rem;
+}
+
+.column-bar {
+    flex-shrink: 0;
+    width: 60%;
+    max-width: 24px;
     border-radius: 4px 4px 0 0;
     background: var(--color-chart-read);
 }
 
-.trend-bar-added {
-    background: var(--color-chart-added);
+.column-dimmed .column-bar {
+    opacity: 0.4;
 }
 
-.trend-tooltip {
+.column[aria-current] .column-label {
+    color: var(--color-text);
+    font-weight: 700;
+}
+
+.column-label {
+    display: block;
+    padding: 0.3rem 0;
+}
+
+.column-tooltip {
     position: absolute;
     bottom: 100%;
     left: 50%;
@@ -1537,23 +1630,71 @@ input[type="file"]::file-selector-button {
     white-space: nowrap;
 }
 
-.trend-tooltip strong {
+/* Keeps the last one inside the window. */
+.column:last-child .column-tooltip {
+    right: 0;
+    left: auto;
+    transform: none;
+}
+
+.column-tooltip strong {
     color: var(--color-text);
 }
 
-.trend-month:hover .trend-tooltip,
-.trend-month:focus-visible .trend-tooltip {
+.column:hover .column-tooltip,
+.column:focus-visible .column-tooltip {
     display: block;
 }
 
-.trend-table {
-    margin-top: 1rem;
+/* Books per month, one row per year. Shades run from few books to many. */
+.month-map {
+    --month-1: #cfc9fb;
+    --month-2: #a49af5;
+    --month-3: #6a5bee;
+    --month-4: #4b3bea;
+    --month-ink-low: #17151f;
+    --month-ink-high: #ffffff;
+    width: 100%;
+    min-width: 34rem;
+    border-spacing: 2px;
+    table-layout: fixed;
+    font-size: 0.84rem;
+    text-align: center;
 }
 
-.trend-table summary {
-    width: max-content;
-    color: var(--color-link);
-    cursor: pointer;
+:root[data-theme="dark"] .month-map {
+    --month-1: #37306b;
+    --month-2: #4f45a8;
+    --month-3: #8478f5;
+    --month-4: #b3abff;
+    --month-ink-low: #f3f1fa;
+    --month-ink-high: #121018;
+}
+
+.month-map th {
+    color: var(--color-text-muted);
+    font-weight: 400;
+}
+
+.month-map th:first-child {
+    width: 3.5rem;
+    text-align: left;
+}
+
+.month-map td {
+    height: 1.75rem;
+    padding: 0;
+    border-radius: 4px;
+    background: var(--color-bg);
+}
+
+.month-map .month-map-1 { background: var(--month-1); color: var(--month-ink-low); }
+.month-map .month-map-2 { background: var(--month-2); color: var(--month-ink-low); }
+.month-map .month-map-3 { background: var(--month-3); color: var(--month-ink-high); }
+.month-map .month-map-4 { background: var(--month-4); color: var(--month-ink-high); }
+
+.month-map td:hover {
+    outline: 2px solid var(--color-link);
 }
 
 @media (prefers-reduced-motion: reduce) {

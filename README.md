@@ -14,7 +14,7 @@ BookTrak runs a local web UI in your browser, backed by a small .NET process on 
 - Library-wide search, sort, and faceted filtering (status, format, series, rating).
 - Series view with reading order, gaps, and a "what's next" suggestion.
 - Import your reading history from a Goodreads or StoryGraph CSV export.
-- A reading-stats dashboard (pages/hours read, rating distribution, format breakdown, longest/shortest reads, and more).
+- A reading-stats dashboard for all time or a single year: books, hours and pages by year and month, reading pace and streaks, top authors, narrators and publishers, lengths, series progress, and how your ratings compare with Open Library's.
 - Automatic local backups and orphaned-cover cleanup.
 
 ## Requirements
