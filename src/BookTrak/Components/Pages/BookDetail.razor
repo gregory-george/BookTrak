@@ -115,10 +115,11 @@ else
                             <input class="search-box" type="date" value="@_dateRead?.ToString("yyyy-MM-dd")" @onchange="OnDateReadChanged" />
                         </label>
 
-                        <label>
+                        @* Not a <label>: it would forward every star click to the picker's clear button. *@
+                        <div class="status-field">
                             My rating
                             <RatingPicker Value="_myRating" ValueChanged="OnRatingChanged" />
-                        </label>
+                        </div>
 
                         @if (_result.Editions.Count > 0)
                         {

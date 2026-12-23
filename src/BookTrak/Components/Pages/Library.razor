@@ -157,6 +157,7 @@ else
     private IReadOnlyList<LibraryBookSummary> _allBooks = [];
     private List<LibraryBookSummary[]> _rows = [];
     private ElementReference _scrollEl;
+    private string? _observedScrollElId;
     private DotNetObjectReference<Library>? _dotNetRef;
     private Virtualize<LibraryBookSummary[]>? _virtualizeRef;
     private string? _searchText;
@@ -195,21 +196,17 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        // The grid only exists while there are books to show, and gets a new element (and Id) each
+        // time it comes back, e.g. after a search with no matches — so observe per element, not once.
+        if (_scrollEl.Id is null || _scrollEl.Id == _observedScrollElId)
         {
-            _dotNetRef = DotNetObjectReference.Create(this);
-            var columns = await JS.InvokeAsync<int>("bookTrakLibraryGrid.observe", _scrollEl, _dotNetRef, CardWidthPx, GapPx);
-            if (columns != _columns)
-            {
-                _columns = columns;
-                RebuildRows();
-                StateHasChanged();
-                if (_virtualizeRef is not null)
-                {
-                    await _virtualizeRef.RefreshDataAsync();
-                }
-            }
+            return;
         }
+
+        _observedScrollElId = _scrollEl.Id;
+        _dotNetRef ??= DotNetObjectReference.Create(this);
+        var columns = await JS.InvokeAsync<int>("bookTrakLibraryGrid.observe", _scrollEl, _dotNetRef, CardWidthPx, GapPx);
+        await OnColumnsChanged(columns);
     }
 
     [JSInvokable]
@@ -222,11 +219,13 @@ else
 
         _columns = columns;
         RebuildRows();
-        StateHasChanged();
         if (_virtualizeRef is not null)
         {
             await _virtualizeRef.RefreshDataAsync();
         }
+
+        // RefreshDataAsync loads the new rows but doesn't render them, so this has to come after it.
+        StateHasChanged();
     }
 
     private void RebuildRows() => _rows = _allBooks.Chunk(_columns).ToList();

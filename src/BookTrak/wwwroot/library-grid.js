@@ -20,9 +20,13 @@ window.bookTrakLibraryGrid = (function () {
             return 1;
         }
 
+        disconnect(); // the page re-observes whenever the grid element is recreated
         lastColumns = computeColumns(container, cardWidth, gap);
 
         observer = new ResizeObserver(() => {
+            if (!container.isConnected) {
+                return; // removal also fires, at width 0 — not a real column change
+            }
             const columns = computeColumns(container, cardWidth, gap);
             if (columns !== lastColumns) {
                 lastColumns = columns;

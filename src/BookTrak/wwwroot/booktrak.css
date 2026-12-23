@@ -631,7 +631,8 @@ a:hover {
     border-top: 1px solid var(--color-border);
 }
 
-.status-editor label {
+.status-editor label,
+.status-editor .status-field {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
