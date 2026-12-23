@@ -136,17 +136,16 @@ a:hover {
 .nav-brand {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.7rem;
+    height: 40px;
     overflow: hidden;
     font-family: var(--font-display);
     font-size: 1.3rem;
     font-weight: 700;
 }
 
-/* The icon file has a transparent margin; pull it in so the icon lines up with the Add button. */
 .nav-brand img {
     flex: none;
-    margin-left: -3px;
 }
 
 /* Sits on the menu's edge, level with the icon. */
